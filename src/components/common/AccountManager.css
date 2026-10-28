@@ -1,0 +1,178 @@
+/* Login account screens (Stores, Packaging Panels) */
+
+.am-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.am-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-primary);
+  background: var(--color-primary-light);
+  border: 1px solid #f9d0d5;
+}
+
+.am-avatar.off {
+  color: var(--color-text-muted);
+  background: var(--color-background);
+  border-color: var(--color-border);
+}
+
+.am-avatar.lg {
+  width: 48px;
+  height: 48px;
+  font-size: 16px;
+}
+
+.am-name {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.data-table td.am-name-cell .am-name {
+  color: var(--color-text);
+}
+
+.am-contact {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--color-text);
+}
+
+.am-contact svg {
+  color: var(--color-text-muted);
+  flex-shrink: 0;
+}
+
+.am-contact.muted {
+  margin-top: 4px;
+  color: var(--color-text-secondary);
+}
+
+.am-access {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.icon-btn.am-key { color: #b45309; }
+.icon-btn.am-key:hover:not(:disabled) { background-color: var(--color-warning-bg); color: #92400e; }
+
+/* Modal bits */
+.am-preview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  margin-bottom: 20px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+}
+
+.am-preview-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.am-preview-info .am-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.am-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.am-eye {
+  border: none;
+  cursor: pointer;
+  color: var(--color-text-muted);
+}
+
+.am-eye:hover {
+  color: var(--color-primary);
+}
+
+.am-strength {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.am-strength-bars {
+  display: flex;
+  gap: 4px;
+}
+
+.am-strength-bars span {
+  width: 28px;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--color-border);
+}
+
+.am-strength.weak { color: var(--color-danger-text); }
+.am-strength.weak .on { background: var(--color-danger); }
+.am-strength.fair { color: var(--color-warning-text); }
+.am-strength.fair .on { background: var(--color-warning); }
+.am-strength.strong { color: var(--color-success-text); }
+.am-strength.strong .on { background: var(--color-success); }
+
+.am-identity .cell-sub {
+  font-weight: 400;
+}
+
+/* Card view: give the name its own full-width row, access switch below it */
+@media (max-width: 1024px) {
+  .data-table tbody tr td.am-name-cell {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+  .data-table tbody tr td.am-name-cell + td + td.cell-status,
+  .data-table tbody tr:has(td.am-name-cell) td.cell-status {
+    grid-column: 1 / -1;
+    grid-row: auto;
+    align-items: flex-start;
+    padding-bottom: 0 !important;
+  }
+  .data-table tbody tr:has(td.am-name-cell) td.cell-status::before {
+    display: block;
+  }
+}
+
+.am-identity {
+  width: 100%;
+}
+
+.am-identity > div {
+  min-width: 0;
+  flex: 1;
+}
+
+.am-identity .cell-sub {
+  white-space: nowrap;
+}

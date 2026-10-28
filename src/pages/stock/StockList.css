@@ -1,0 +1,295 @@
+/* Stock Batches – page-specific styles (tables/cards come from .data-table, KPI and step forms from index.css) */
+
+/* ---------- Product group ---------- */
+.stock-product-group {
+  margin-bottom: 14px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.stock-product-group.open {
+  border-color: var(--color-primary-ring);
+}
+
+.stock-product-header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 18px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  color: var(--color-text);
+  font-family: inherit;
+  transition: background-color 0.15s ease;
+}
+
+.stock-product-header:hover,
+.stock-product-group.open .stock-product-header {
+  background-color: var(--color-primary-lighter);
+}
+
+.stock-product-name {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.stock-product-title {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.stock-product-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--color-primary-light);
+  color: var(--color-primary);
+}
+
+.stock-product-stats {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+
+.stock-product-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 120px;
+}
+
+.stock-stat-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.stock-stat-value {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.stock-stat-value small {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+
+.stock-chevron {
+  display: inline-flex;
+  color: var(--color-text-muted);
+}
+
+/* ---------- Meters ---------- */
+.stock-meter {
+  display: block;
+  width: 100%;
+  max-width: 140px;
+  height: 5px;
+  margin-top: 4px;
+  border-radius: 4px;
+  background: var(--color-background);
+  overflow: hidden;
+}
+
+.stock-meter.wide {
+  max-width: 220px;
+  height: 6px;
+}
+
+.stock-meter span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+}
+
+.stock-meter span.ok { background: var(--color-success); }
+.stock-meter span.low { background: var(--color-warning); }
+.stock-meter span.empty { background: transparent; }
+
+.stock-batch-meter {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  min-width: 200px;
+}
+
+.stock-batch-meter-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  max-width: 220px;
+  font-size: 13px;
+}
+
+/* ---------- Rate sub-groups ---------- */
+.stock-product-body {
+  padding: 16px 18px 18px;
+  background-color: var(--color-surface-muted);
+  border-top: 1px solid var(--color-border);
+}
+
+.stock-rate-group + .stock-rate-group {
+  margin-top: 18px;
+}
+
+.stock-rate-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  font-size: 13px;
+}
+
+/* ---------- Modals ---------- */
+.stock-batch-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  margin-bottom: 18px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+}
+
+.stock-batch-banner-info {
+  display: flex;
+  flex-direction: column;
+}
+
+.stock-quick {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.stock-quick-btn {
+  flex: 1;
+  height: 28px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.stock-quick-btn:hover {
+  border-color: var(--color-primary-ring);
+  color: var(--color-primary);
+}
+
+.stock-quick-btn.active {
+  background: var(--color-primary-light);
+  border-color: var(--color-primary-ring);
+  color: var(--color-primary);
+}
+
+.stock-split {
+  margin-top: 18px;
+}
+
+.stock-split-bar {
+  display: flex;
+  gap: 2px;
+  height: 10px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--color-background);
+}
+
+.stock-split-bar span {
+  flex-basis: 0;
+  min-width: 4px;
+}
+
+.stock-split-bar .left { background: var(--color-success); }
+.stock-split-bar .used { background: var(--color-border-strong); }
+.stock-split-bar .send { background: #eb6834; }
+.stock-split-bar .over { background: var(--color-danger); }
+
+.stock-split-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 14px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+.stock-split-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.stock-split-legend strong {
+  color: var(--color-text);
+}
+
+.stock-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1024px) {
+  .stock-meter.wide,
+  .stock-batch-meter-top {
+    max-width: none;
+  }
+  .stock-batch-meter {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .stock-product-header {
+    padding: 12px 14px;
+    gap: 10px;
+  }
+  .stock-product-stats {
+    gap: 10px;
+  }
+  .stock-product-stat {
+    min-width: 0;
+    align-items: flex-end;
+    text-align: right;
+  }
+  .stock-product-stat .stock-meter {
+    display: none;
+  }
+  .stock-product-stat.hide-sm {
+    display: none;
+  }
+  .stock-product-body {
+    padding: 12px 10px;
+  }
+}

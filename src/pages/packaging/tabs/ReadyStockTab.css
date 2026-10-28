@@ -1,0 +1,195 @@
+/* Ready Stock – page-specific styles (table/cards from .data-table, KPI from index.css) */
+
+.rs-product {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.rs-product > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.rs-product-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+}
+
+.rs-product-name {
+  display: block;
+  font-weight: 700;
+}
+
+.rs-size {
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  background: var(--color-background);
+  vertical-align: middle;
+}
+
+.rs-stock {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  max-width: 200px;
+  min-width: 150px;
+}
+
+.rs-stock-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.rs-meter {
+  display: block;
+  width: 100%;
+  height: 6px;
+  border-radius: 4px;
+  background: var(--color-background);
+  overflow: hidden;
+}
+
+.rs-meter span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+}
+
+.rs-meter span.in { background: var(--color-success); }
+.rs-meter span.low { background: var(--color-warning); }
+.rs-meter span.out { background: transparent; }
+
+/* Details / edit modals */
+.rs-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.rs-stats > div {
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.rs-big {
+  margin: 2px 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.rs-big span {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.rs-split {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--color-background);
+}
+
+.rs-split span {
+  flex-basis: 0;
+  min-width: 4px;
+}
+
+.rs-split .sent, .rs-dot.sent { background: #2a78d6; }
+.rs-split .left, .rs-dot.left { background: var(--color-success); }
+
+.rs-legend {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+.rs-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rs-legend strong {
+  color: var(--color-text);
+}
+
+.rs-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.rs-total {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px 20px;
+  margin-top: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+.rs-total strong {
+  color: var(--color-text);
+}
+
+/* Card view: product gets its own full row */
+@media (max-width: 1024px) {
+  .data-table tbody tr:has(td.cell-status) td.cell-primary.rs-product-cell {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+  .data-table tbody tr:has(td.rs-product-cell) td.cell-status {
+    grid-column: 1 / -1;
+    grid-row: auto;
+    align-items: flex-start;
+    padding-bottom: 0 !important;
+  }
+  .data-table tbody tr:has(td.rs-product-cell) td.cell-status::before {
+    display: block;
+  }
+  .rs-stock {
+    max-width: none;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .rs-stats {
+    gap: 8px;
+  }
+  .rs-stats > div {
+    padding: 10px;
+  }
+  .rs-big {
+    font-size: 16px;
+  }
+}

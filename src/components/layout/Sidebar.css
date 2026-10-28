@@ -1,0 +1,216 @@
+.sidebar {
+  width: 220px; /* Reduced width */
+  height: 100vh; /* Full screen height */
+  position: sticky;
+  top: 0;
+  background-color: var(--color-surface); /* Pure white background */
+  border-right: 1px solid var(--color-border); /* Subtle right border */
+  
+  display: flex;
+  flex-direction: column; /* Stack sections vertically */
+  overflow: hidden; /* Removes any unwanted horizontal scrollbars */
+  transition: width 0.3s ease, transform 0.3s ease;
+}
+
+/* Logo Area */
+.sidebar-logo {
+  height: 64px;
+  padding: 0 20px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  border-bottom: 1px solid var(--color-border);
+  flex-shrink: 0;
+}
+
+.brand-logo-img {
+  width: 96px;
+  height: 52px;
+  object-fit: cover; /* logo PNG is square with lots of white space */
+  display: block;
+}
+
+/* Menu Items Container (Scrollable) */
+.sidebar-menu {
+  flex: 1; /* Takes up all available middle space */
+  overflow-y: auto; /* Adds scrollbar ONLY here if needed */
+  overflow-x: hidden;
+  padding: 14px 12px;
+
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* Bottom Area (Logout) */
+.sidebar-bottom {
+  padding: 12px;
+  border-top: 1px solid var(--color-border);
+}
+
+/* Individual Menu Item styling */
+.menu-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  text-decoration: none;
+  white-space: nowrap;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  box-sizing: border-box; /* Ensures padding doesn't increase width */
+  width: 100%;
+  text-align: left;
+  transition: all 0.2s ease-in-out; /* Smooth hover transition */
+}
+
+/* Small heading above a group of menu items */
+.menu-section-label {
+  padding: 14px 12px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--color-text-muted);
+}
+
+.menu-section-label:first-child {
+  padding-top: 2px;
+}
+
+/* Icon base style */
+.menu-icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0; /* keep the icon visible next to long labels */
+  color: var(--color-text-muted); /* Light gray icon */
+  transition: color 0.2s ease-in-out;
+}
+
+/* Hover State - using our light primary color */
+.menu-item:hover {
+  background-color: var(--color-primary-lighter);
+  color: var(--color-text);
+}
+
+.menu-item:hover .menu-icon {
+  color: var(--color-primary);
+}
+
+/* Active State - same as hover but permanent */
+.menu-item.active {
+  background-color: var(--color-primary-light);
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.menu-item.active::before {
+  content: '';
+  position: absolute;
+  left: -12px;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--color-primary);
+}
+
+.menu-item.active .menu-icon {
+  color: var(--color-primary);
+}
+
+/* Special styling for Logout */
+.logout-btn {
+  color: var(--color-danger);
+}
+
+.logout-btn .menu-icon {
+  color: var(--color-danger);
+}
+
+.logout-btn:hover {
+  background-color: #fef2f2; /* Very light danger red */
+  color: var(--color-danger);
+}
+
+.sidebar.closed {
+  width: 0;
+  border-right: none;
+}
+
+@media (max-width: 768px) {
+  .sidebar {
+    position: fixed;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    z-index: 1000;
+    box-shadow: var(--shadow-lg);
+  }
+  .sidebar.closed {
+    transform: translateX(-100%);
+    width: 220px;
+  }
+}
+
+.mobile-close-btn {
+  display: none;
+  background: transparent;
+  border: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  padding: 6px;
+  border-radius: var(--radius-sm);
+}
+
+.mobile-close-btn:hover {
+  background-color: var(--color-primary-light);
+  color: var(--color-primary);
+}
+
+.sidebar-backdrop {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.35);
+    z-index: 999;
+  }
+}
+
+@media (max-width: 768px) {
+  .sidebar-logo {
+    justify-content: space-between;
+    align-items: center;
+  }
+  .mobile-close-btn {
+    display: flex;
+  }
+}
+
+/* Count bubble on a menu item (e.g. pending waste approvals) */
+.menu-badge {
+  margin-left: auto;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--color-danger);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}

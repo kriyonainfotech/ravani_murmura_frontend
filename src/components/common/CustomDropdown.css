@@ -1,0 +1,108 @@
+.custom-dropdown {
+  position: relative;
+  width: 100%;
+  font-family: inherit;
+  color: var(--color-text);
+}
+
+.custom-dropdown.disabled {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.dropdown-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--control-height, 40px);
+  padding: 0 12px;
+  gap: 8px;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md, 8px);
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  user-select: none;
+}
+
+.dropdown-header:hover {
+  border-color: var(--color-border-strong, #cbd5e1);
+}
+
+.dropdown-search-input::placeholder {
+  color: var(--color-text-muted);
+}
+
+.dropdown-header.open {
+  border-color: #ffb3b8; /* Much softer, elegant red border */
+  box-shadow: 0 0 0 3px var(--color-primary-lighter);
+}
+
+.placeholder-text {
+  color: var(--color-text-muted);
+}
+
+.selected-text {
+  color: var(--color-text);
+  font-weight: 500;
+}
+
+.dropdown-icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  color: var(--color-text-muted);
+  transition: transform 0.2s ease;
+}
+
+.dropdown-icon.rotated {
+  transform: rotate(180deg);
+  color: var(--color-primary);
+}
+
+.dropdown-list {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  margin-top: 4px;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md, 8px);
+  box-shadow: 0 10px 24px rgba(16, 24, 40, 0.12);
+  max-height: 240px;
+  overflow-y: auto;
+  z-index: 50;
+  padding: 4px;
+}
+
+/* placement="auto": floats over popups (position set inline), above the modal overlay (z-index 1000) */
+.dropdown-list.floating {
+  z-index: 1100;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.16);
+}
+
+.dropdown-option {
+  padding: 9px 10px;
+  border-radius: 6px;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background-color 0.1s ease;
+}
+
+.dropdown-option:hover {
+  background-color: var(--color-primary-lighter);
+}
+
+.dropdown-option.selected {
+  background-color: var(--color-primary-light);
+  color: var(--color-primary);
+  font-weight: 500;
+}
+
+.dropdown-empty {
+  padding: 10px 12px;
+  color: var(--color-text-muted);
+  text-align: center;
+}

@@ -1,0 +1,92 @@
+/* Payment to supplier block (Complete / Add Purchase, Pay Supplier) */
+.pp-box {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface-muted);
+}
+.pp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.pp-title { margin: 0; font-size: 14px; font-weight: 700; color: var(--color-text); }
+.pp-nums {
+  display: flex;
+  gap: 16px;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+.pp-nums strong { margin-left: 4px; font-size: 14px; color: var(--color-text); }
+.pp-nums strong.text-success { color: var(--color-success-text); }
+.pp-nums strong.text-danger { color: var(--color-danger-text); }
+.pp-quick { display: flex; gap: 14px; margin-top: 6px; }
+.pp-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-primary);
+  cursor: pointer;
+}
+.pp-link:disabled { color: var(--color-text-muted); cursor: default; }
+.pp-warn { display: flex; align-items: center; gap: 5px; margin-top: 6px; }
+
+/* Payment column in the purchase list */
+.pp-cell { min-width: 110px; max-width: 140px; }
+.pp-cell .badge { margin-bottom: 2px; }
+.pp-cell .cell-sub { white-space: normal; }
+.pp-pay { display: flex; align-items: center; gap: 4px; margin-top: 4px; white-space: nowrap; }
+
+/* Narrow places (Add Purchase summary column): one field per row */
+.pp-compact .form-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.pp-compact .pp-head { flex-direction: column; align-items: flex-start; gap: 6px; }
+
+/* Paid full / Pay later / Part — one tap choice */
+.pp-choice {
+  display: flex;
+  gap: 6px;
+}
+.pp-choice-btn {
+  flex: 1;
+  padding: 9px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.pp-choice-btn.on {
+  border-color: var(--color-primary);
+  background: var(--color-primary-light);
+  color: var(--color-primary);
+}
+.pp-choice-btn:disabled { opacity: 0.5; cursor: default; }
+.pp-field { margin-top: 12px; margin-bottom: 0; }
+
+/* Paid From: "Check balance" link and the balances it opens */
+.pp-label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pp-balances {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+.pp-balances strong { color: var(--color-text); }
+.pp-balances .on strong { color: var(--color-primary); }
+.pp-more { display: block; margin-top: 10px; }
+
+/* Combined Status cell: Pay and Change qty side by side */
+.pp-row-links { display: flex; gap: 12px; }
+.pp-muted { color: var(--color-text-muted); font-weight: 500; }

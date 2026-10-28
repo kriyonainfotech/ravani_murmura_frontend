@@ -1,0 +1,86 @@
+/* Opening balance popup (also opened from the purchase payment block) */
+.ob-list {
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+.ob-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--color-border);
+}
+.ob-row:last-child { border-bottom: 0; }
+.ob-icon {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--color-primary-lighter);
+  color: var(--color-primary);
+}
+.ob-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ob-input { width: 180px; flex-shrink: 0; }
+.ob-total {
+  justify-content: space-between;
+  background: var(--color-surface-muted);
+}
+.ob-total strong { font-size: 16px; color: var(--color-text); }
+
+/* Reminder shown until opening balances are saved */
+.ob-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.ob-banner p { margin: 0; }
+
+@media (max-width: 640px) {
+  .ob-row { flex-wrap: wrap; }
+  .ob-input { width: 100%; }
+}
+
+/* Account card opens its history */
+.fin-account-click { cursor: pointer; transition: border-color 0.15s ease; }
+.fin-account-click:hover { border-color: var(--color-primary); }
+.fin-account-why { margin-top: 2px; font-size: 12px; font-weight: 600; color: var(--color-primary); }
+.fin-account-why.text-danger { color: var(--color-danger-text); }
+
+/* Account history popup */
+.lg-head { display: flex; gap: 32px; margin-bottom: 14px; }
+.lg-head > div { display: flex; flex-direction: column; }
+.lg-head strong { font-size: 20px; color: var(--color-text); }
+.lg-head strong.text-danger { color: var(--color-danger-text); }
+.lg-why { margin-bottom: 14px; line-height: 1.5; }
+.lg-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--color-border); border-radius: 10px; }
+.lg-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 110px 110px;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--color-border);
+  font-size: 14px;
+}
+.lg-row:first-child { border-top: none; }
+.lg-main { display: flex; flex-direction: column; min-width: 0; }
+.lg-amt { text-align: right; font-weight: 600; }
+.lg-amt.in { color: var(--color-success-text); }
+.lg-amt.out { color: var(--color-danger-text); }
+.lg-bal { text-align: right; font-weight: 600; color: var(--color-text); }
+.lg-bal.text-danger { color: var(--color-danger-text); }
+.lg-cause { background: var(--color-danger-bg); }
+.lg-opening { background: var(--color-surface-muted); }

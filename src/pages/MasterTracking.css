@@ -1,0 +1,292 @@
+/* Live Master Tracking – page-specific styles only (shared styles live in index.css) */
+
+/* ---------- Stage pipeline ---------- */
+.mt-pipeline-card {
+  padding: 18px 20px 20px;
+  margin-bottom: 24px;
+}
+
+.mt-pipeline-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.mt-pipeline {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.mt-stage {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 14px;
+  text-align: left;
+  font: inherit;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-top: 3px solid var(--stage-color);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.mt-stage:hover {
+  box-shadow: var(--shadow-md);
+}
+
+.mt-stage.active {
+  background: var(--color-primary-lighter);
+  border-color: var(--color-primary-ring);
+  border-top-color: var(--stage-color);
+  box-shadow: 0 0 0 3px var(--color-primary-lighter);
+}
+
+.mt-stage.empty .mt-stage-value {
+  color: var(--color-text-muted);
+}
+
+.mt-stage-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-bottom: 8px;
+}
+
+.mt-stage-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--stage-color);
+  background: color-mix(in srgb, var(--stage-color) 12%, white);
+}
+
+.mt-stage-step {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.mt-stage-label {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  line-height: 1.3;
+  max-width: 100%;
+}
+
+.mt-stage-value {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--color-text);
+  line-height: 1.3;
+}
+
+.mt-stage-value span {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.mt-stage-meter {
+  width: 100%;
+  height: 4px;
+  margin: 8px 0 4px;
+  border-radius: 4px;
+  background: var(--color-background);
+  overflow: hidden;
+}
+
+.mt-stage-meter span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--stage-color);
+}
+
+.mt-stage-meta {
+  margin: 0;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.mt-stage-arrow {
+  display: flex;
+  align-items: center;
+  color: var(--color-border-strong);
+  flex-shrink: 0;
+}
+
+/* ---------- Section header + legend ---------- */
+.mt-section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.mt-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+
+.mt-legend-item,
+.mt-flow-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.mt-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* ---------- Per-batch stacked bar ---------- */
+.mt-flow {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  min-width: 220px;
+}
+
+.mt-bar {
+  display: flex;
+  gap: 2px; /* surface gap between segments */
+  width: 100%;
+  height: 10px;
+}
+
+.mt-bar-seg {
+  position: relative;
+  min-width: 6px;
+  flex-basis: 0;
+  cursor: default;
+}
+
+.mt-bar-seg:first-child { border-radius: 4px 0 0 4px; }
+.mt-bar-seg:last-child { border-radius: 0 4px 4px 0; }
+.mt-bar-seg:only-child { border-radius: 4px; }
+
+.mt-bar-seg:hover {
+  filter: brightness(0.92);
+}
+
+.mt-bar-seg::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--color-text);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.1s ease;
+  z-index: 5;
+}
+
+.mt-bar-seg:hover::after {
+  opacity: 1;
+}
+
+.mt-bar-empty {
+  flex: 1;
+  border-radius: 4px;
+  background: var(--color-background);
+  border: 1px dashed var(--color-border);
+}
+
+.mt-flow-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+
+.mt-flow-label strong {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1200px) {
+  .mt-pipeline {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .mt-stage-arrow {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .mt-pipeline-head {
+    flex-direction: column;
+  }
+  .mt-pipeline {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .mt-stage {
+    padding: 12px;
+  }
+  .mt-stage-value {
+    font-size: 18px;
+  }
+  .mt-legend {
+    display: none; /* each card already labels its own stages */
+  }
+}
+
+/* Machine live */
+.mt-machines { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-top: 10px; }
+.mt-machine { border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: 10px 12px; }
+.mt-machine-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.mt-machine-roll { font-size: 18px; font-weight: 700; margin: 6px 0 2px; }
+
+/* Unexplained quantity alert */
+.mt-alert { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; background: var(--color-danger-bg); color: var(--color-danger-text); }
+
+/* Roll chips: pending / running / finished */
+.mt-rolls { display: inline-flex; flex-wrap: wrap; gap: 3px; align-items: center; }
+.mt-roll { min-width: 20px; height: 20px; border-radius: 4px; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--color-border); color: var(--color-text-secondary, #64748b); }
+.mt-roll.running { background: var(--color-warning-bg); color: var(--color-warning-text); border-color: transparent; }
+.mt-roll.finished { background: var(--color-success-bg); color: var(--color-success-text); border-color: transparent; text-decoration: line-through; }
+
+/* Batch timeline */
+.mt-timeline { list-style: none; margin: 0; padding: 0 0 0 14px; border-left: 2px solid var(--color-border); }
+.mt-timeline-item { position: relative; padding: 0 0 14px 12px; }
+.mt-timeline-item::before { content: ''; position: absolute; left: -20px; top: 4px; width: 10px; height: 10px; border-radius: 50%; background: var(--color-primary); }
+.mt-timeline-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.mt-timeline-item .cell-sub { display: block; margin-top: 2px; }

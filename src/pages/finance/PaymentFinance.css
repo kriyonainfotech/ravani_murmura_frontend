@@ -1,0 +1,162 @@
+/* Payment & Finance page (layout pieces come from index.css and Dashboard.css) */
+
+.fin-period { width: 170px; }
+
+.fin-range {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.fin-range > div { width: 150px; }
+
+.fin-tabs .tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Received share of a bill */
+.fin-progress {
+  display: block;
+  width: 80px;
+  height: 4px;
+  margin: 6px 0 0 auto;
+  border-radius: 999px;
+  background: var(--color-border);
+  overflow: hidden;
+}
+.fin-progress span {
+  display: block;
+  height: 100%;
+  background: var(--color-success);
+}
+
+/* Bill summary inside payment modals */
+.fin-bill-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  margin-bottom: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface-muted);
+}
+.fin-bill-box .detail-value { margin: 2px 0; }
+.fin-bill-nums {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+.fin-bill-nums strong { display: block; font-size: 15px; color: var(--color-text); }
+.fin-bill-nums strong.text-success { color: var(--color-success-text); }
+.fin-bill-nums strong.text-danger { color: var(--color-danger-text); }
+
+.fin-link {
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-primary);
+  cursor: pointer;
+}
+
+/* Account balances strip (Collection / Expense) */
+.fin-accounts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.fin-account {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+}
+.fin-account-icon {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--color-primary-lighter);
+  color: var(--color-primary);
+}
+.fin-account-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.fin-account-name { font-size: 12px; font-weight: 600; color: var(--color-text-secondary); }
+.fin-account-main strong { font-size: 18px; color: var(--color-text); }
+.fin-account-main strong.text-danger { color: var(--color-danger-text); }
+.fin-account-total { background: var(--color-surface-muted); }
+
+.fin-warn {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+/* Header actions: period, custom range, opening balance */
+.fin-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* ---------- Tablet (md) ---------- */
+@media (max-width: 1024px) {
+  .fin-accounts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* search gets its own row, filters + buttons share the next one */
+  .fin-filter > .filter-grow { flex: 1 1 100%; }
+  .fin-filter > .filter-item { flex: 1 1 160px; width: auto; }
+  /* table turns into cards here: keep the received bar under its amount */
+  .fin-page .data-table .fin-progress { margin-left: 0; }
+}
+
+/* ---------- Mobile (sm) ---------- */
+@media (max-width: 640px) {
+  .fin-page .page-header .page-actions { width: 100%; }
+  .fin-head-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .fin-period { width: auto; }
+  .fin-range { grid-column: 1 / -1; grid-row: 2; flex-wrap: nowrap; }
+  .fin-range > div { width: auto; flex: 1; min-width: 0; }
+
+  .fin-tabs .tab { flex: 1; justify-content: center; padding: 10px 6px; }
+
+  /* one account per row, so the period / opening lines stay on one line */
+  .fin-accounts { grid-template-columns: minmax(0, 1fr); gap: 10px; margin-bottom: 16px; }
+  .fin-account { padding: 12px; }
+  .fin-account-main strong { font-size: 17px; }
+
+  /* Export + Add buttons side by side under the filters */
+  .fin-filter > .filter-item { flex: 1 1 100%; }
+  .fin-filter > button { flex: 1 1 0; min-width: 0; justify-content: center; white-space: nowrap; }
+}
+
+@media (max-width: 380px) {
+  /* very small phones: icon only on the opening balance button */
+  .fin-opening-btn span { display: none; }
+  .fin-tabs .tab { font-size: 13px; gap: 4px !important; }
+}

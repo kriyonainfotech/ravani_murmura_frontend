@@ -1,0 +1,226 @@
+/* Purchase page: page-scoped rules only. Table/card layout comes from global .data-table. */
+
+/* Narrower month / year dropdowns in the filter bar */
+.filter-bar > .filter-item.purchase-filter-sm {
+  width: 150px;
+}
+
+/* Clickable "Completed" badge (uses .badge .badge-success for the look) */
+.completed-badge {
+  border: none;
+  cursor: pointer;
+  user-select: none;
+  font-family: inherit;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.completed-badge .badge-text-hover {
+  display: none;
+}
+
+.completed-badge:hover {
+  background-color: #d1fae5;
+}
+
+.completed-badge:hover .badge-text-normal {
+  display: none;
+}
+
+.completed-badge:hover .badge-text-hover {
+  display: inline;
+}
+
+/* View modal helpers */
+.purchase-detail-row {
+  margin-top: 14px;
+}
+
+.purchase-received-box {
+  margin: 16px 0 20px;
+  padding: 14px 16px;
+  background-color: var(--color-surface-muted);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+/* Purchase form section blocks inside Add/Edit modals */
+.purchase-form-section + .purchase-form-section {
+  margin-top: 20px;
+}
+
+.purchase-form-section .form-group {
+  margin-bottom: 0;
+}
+
+.purchase-total-input.form-control[readonly] {
+  color: var(--color-success-text);
+  font-weight: 700;
+  text-align: right;
+}
+
+@media (max-width: 640px) {
+  .filter-bar > .filter-item.purchase-filter-sm {
+    width: 100%;
+  }
+}
+
+/* Success confirmation inside Add/Edit purchase modals */
+.purchase-success {
+  text-align: center;
+  padding: 8px 0;
+}
+
+.purchase-success-icon {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 14px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--color-success-bg);
+  color: var(--color-success-text);
+}
+
+.purchase-success-text {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+/* ---------- Table cells ---------- */
+.pl-party {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pl-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-primary);
+  background: var(--color-primary-light);
+}
+
+.pl-qty {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 130px;
+}
+
+.pl-meter {
+  width: 100%;
+  max-width: 150px;
+  height: 6px;
+  border-radius: 4px;
+  background: var(--color-background);
+  overflow: hidden;
+}
+
+.pl-meter span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+}
+
+.pl-meter span.full { background: var(--color-success); }
+.pl-meter span.short { background: var(--color-danger); }
+.pl-meter span.pending {
+  background: repeating-linear-gradient(135deg, #fde68a 0 6px, #fef3c7 6px 12px);
+}
+
+@media (max-width: 1024px) {
+  .pl-qty { min-width: 0; width: 100%; }
+  .pl-meter { max-width: none; }
+}
+
+/* ---------- Tablet (md): 5 KPI cards as 3 + 2 without an empty slot ---------- */
+@media (min-width: 641px) and (max-width: 1024px) {
+  .pl-kpis { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .pl-kpis > .kpi-card { grid-column: span 2; }
+  .pl-kpis > .kpi-card:nth-child(n + 4) { grid-column: span 3; }
+  /* search on its own row, date filter + report button below */
+  .pl-filter > .filter-grow { flex: 1 1 100%; }
+  .pl-filter > .filter-item { flex: 1 1 180px; width: auto; }
+}
+
+/* Cards view (md + sm): "Received" is already shown under the quantity */
+@media (max-width: 1024px) {
+  .purchase-page .data-table td.col-merged[data-label="Received (KG)"] { display: none; }
+}
+
+/* ---------- Mobile (sm) ---------- */
+@media (max-width: 640px) {
+  .purchase-page .page-header .page-actions { width: 100%; }
+  .purchase-page .page-header .btn-primary { width: 100%; justify-content: center; }
+  /* last (5th) KPI card spans both columns instead of hanging alone */
+  .pl-kpis > .kpi-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .pl-filter > button { width: 100%; justify-content: center; }
+  .pl-filter > .filter-item { width: 100%; }
+  .pl-tabs .tab { flex: 1; text-align: center; padding: 10px 6px; }
+}
+
+.ap-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 16px;
+  padding: 0;
+  border: none;
+  background: none;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-primary);
+  cursor: pointer;
+}
+
+.ap-more-filled {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+
+/* Combined Status badge in the list (click for details) */
+.pl-status-btn {
+  border: none;
+  font-family: inherit;
+  cursor: pointer;
+}
+.pl-status-btn:hover { filter: brightness(0.95); text-decoration: underline; }
+
+/* Status details popup */
+.pl-st-badge { margin-bottom: 4px; }
+.pl-st-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pl-st-rows > div {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  color: var(--color-text-secondary);
+}
+.pl-st-rows strong { color: var(--color-text); }
+.pl-st-rows strong.text-danger { color: var(--color-danger-text); }
+.pl-st-rows strong.text-success { color: var(--color-success-text); }
+.pl-st-pays {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--color-surface-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+.pl-st-pays li { display: flex; justify-content: space-between; gap: 12px; color: var(--color-text-secondary); }

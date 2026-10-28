@@ -1,0 +1,130 @@
+/* Packaging Settings – machines */
+
+.ps-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+  padding: 16px 20px 20px;
+}
+
+.ps-grid > .empty-state {
+  grid-column: 1 / -1;
+}
+
+.ps-machine {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--color-border);
+  border-top: 3px solid var(--color-primary);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.ps-machine.off {
+  border-top-color: var(--color-border-strong);
+  background: var(--color-surface-muted);
+}
+
+.ps-machine-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ps-machine-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--color-primary-light);
+  color: var(--color-primary);
+}
+
+.ps-machine.off .ps-machine-icon {
+  background: var(--color-background);
+  color: var(--color-text-muted);
+}
+
+.ps-machine-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.ps-machine-name {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.ps-machine-desc {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+.ps-machine-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.ps-machine-stats > div {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+}
+
+.ps-machine.off .ps-machine-stats > div {
+  background: var(--color-surface);
+}
+
+.ps-machine-stats strong {
+  font-size: 15px;
+  color: var(--color-text);
+}
+
+.ps-machine-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border);
+}
+
+.ps-switch-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.ps-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.ps-toggle-row > div {
+  display: flex;
+  flex-direction: column;
+}
+
+@media (max-width: 640px) {
+  .ps-grid {
+    padding: 12px;
+  }
+}

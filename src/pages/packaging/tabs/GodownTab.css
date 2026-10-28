@@ -1,0 +1,282 @@
+/* Packaging Godown – page-specific styles (table/cards from .data-table, KPI from index.css) */
+
+.gd-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.gd-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+.gd-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gd-legend strong {
+  color: var(--color-text);
+}
+
+.gd-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.gd-dot.free, .gd-seg.free, .gd-seg.rolls { background: var(--color-success); }
+.gd-dot.reserved, .gd-seg.reserved { background: #eda100; }
+.gd-dot.used, .gd-seg.used { background: var(--color-border-strong); }
+
+/* Batch cell */
+.gd-batch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.gd-batch-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--color-primary-light);
+  color: var(--color-primary);
+}
+
+.gd-batch-name {
+  display: block;
+  font-weight: 700;
+}
+
+/* Bars */
+.gd-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  max-width: 220px;
+  min-width: 160px;
+}
+
+.gd-cell-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.gd-bar {
+  display: flex;
+  gap: 2px; /* surface gap between segments */
+  width: 100%;
+  height: 6px;
+}
+
+.gd-seg {
+  position: relative;
+  flex-basis: 0;
+  min-width: 4px;
+}
+
+.gd-seg:first-child { border-radius: 4px 0 0 4px; }
+.gd-seg:last-child { border-radius: 0 4px 4px 0; }
+.gd-seg:only-child { border-radius: 4px; }
+
+.gd-seg:hover {
+  filter: brightness(0.92);
+}
+
+.gd-seg::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--color-text);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.1s ease;
+  z-index: 5;
+}
+
+.gd-seg:hover::after {
+  opacity: 1;
+}
+
+.gd-bar-empty {
+  flex: 1;
+  border-radius: 4px;
+  background: var(--color-background);
+  border: 1px dashed var(--color-border);
+}
+
+/* History modal */
+.gd-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.gd-summary-item {
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.gd-summary-value {
+  margin: 2px 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.gd-summary-value span {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.gd-history-total {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px 20px;
+  margin-top: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+.gd-history-total strong {
+  color: var(--color-text);
+}
+
+/* Edit modal */
+.gd-edit-preview {
+  margin-top: 18px;
+}
+
+@media (max-width: 1024px) {
+  .gd-cell {
+    min-width: 0;
+  }
+  .gd-toolbar {
+    border-bottom: none;
+  }
+  .gd-toolbar .tabs {
+    border-bottom: 1px solid var(--color-border) !important;
+    width: 100%;
+  }
+}
+
+@media (max-width: 640px) {
+  .gd-summary {
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+  }
+  .gd-summary-item {
+    padding: 10px;
+  }
+  .gd-summary-value {
+    font-size: 16px;
+  }
+}
+
+/* Card view: batch name gets its own full row, status below */
+@media (max-width: 1024px) {
+  .data-table tbody tr:has(td.cell-status) td.cell-primary.gd-batch-cell {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+  .data-table tbody tr:has(td.gd-batch-cell) td.cell-status {
+    grid-column: 1 / -1;
+    grid-row: auto;
+    align-items: flex-start;
+    padding-bottom: 0 !important;
+  }
+  .data-table tbody tr:has(td.gd-batch-cell) td.cell-status::before {
+    display: block;
+  }
+}
+
+.gd-batch {
+  width: 100%;
+}
+
+.gd-batch > div {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Finished batches */
+.gd-explain {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border: 1px solid #bfdbfe;
+  border-radius: var(--radius-md);
+  background: var(--color-info-bg);
+  color: var(--color-info-text);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.gd-explain svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.gd-done {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.gd-done svg {
+  color: var(--color-text-muted);
+  flex-shrink: 0;
+}
+
+/* Rolls as plain numbers */
+.gd-rolls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--color-text);
+}
+
+.gd-rolls svg {
+  color: #2a78d6;
+}
+
+.gd-rolls.none,
+.gd-rolls.none svg {
+  color: var(--color-text-muted);
+}

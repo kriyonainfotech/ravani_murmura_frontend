@@ -1,0 +1,45 @@
+/* Header of the waste limits card in Settings */
+.wl-header {
+  flex-wrap: wrap;
+}
+
+.wl-title {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.wl-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.wl-actions > button {
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .wl-actions {
+    width: 100%;
+  }
+
+  .wl-actions > button {
+    flex: 1 1 0;
+    justify-content: center;
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+}
+
+/* Reason master */
+.rm-stage { border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: 12px; margin-bottom: 12px; }
+.rm-stage-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin-bottom: 10px; }
+.rm-reset { margin-left: auto; }
+.rm-kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.rm-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.rm-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px; background: #f1f5f9; font-size: 12px; }
+.rm-chip.fixed { background: transparent; border: 1px dashed var(--color-border); color: #64748b; }
+.rm-chip button { border: 0; background: transparent; cursor: pointer; padding: 0; display: inline-flex; color: #64748b; }
+.rm-add { display: flex; gap: 6px; }
+.rm-add .form-control { flex: 1; min-width: 0; }
