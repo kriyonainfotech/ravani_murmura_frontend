@@ -106,8 +106,8 @@
 }
 
 .mc-roll-box {
-  margin: 14px 16px 0;
-  padding: 12px;
+  margin: 10px 16px 0;
+  padding: 10px 12px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-surface-muted);
@@ -190,7 +190,7 @@
 }
 
 .mc-roll-sub {
-  margin: 12px 0 6px;
+  margin: 8px 0 4px;
   font-size: 11px;
   font-weight: 600;
   text-transform: uppercase;
@@ -198,20 +198,38 @@
   color: var(--color-text-muted);
 }
 
-/* Roll chips */
+/* Roll chips: compact single-row horizontal scroll so cards never expand vertically */
 .mc-rolls {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow-x: auto;
   gap: 6px;
+  padding: 2px 2px 4px;
+  scrollbar-width: thin;
+}
+
+.mc-rolls::-webkit-scrollbar {
+  height: 4px;
+}
+
+.mc-rolls::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.mc-rolls::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+  border-radius: 4px;
 }
 
 .mc-roll {
+  flex-shrink: 0;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
+  gap: 5px;
+  padding: 3px 8px;
   border-radius: 999px;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
   border: 1px solid var(--color-border);
   background: var(--color-surface);
@@ -219,7 +237,7 @@
 }
 
 .mc-roll small {
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 500;
   color: var(--color-text-muted);
 }

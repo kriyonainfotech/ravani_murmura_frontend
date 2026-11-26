@@ -1,5 +1,5 @@
 import React from 'react';
-import { LayoutDashboard, Settings, Activity, LogOut, ShoppingCart, Package, X, Inbox, Archive, Settings2, Truck, Receipt, ShieldAlert, Wallet, Boxes, Store, History } from 'lucide-react';
+import { LayoutDashboard, Settings, Activity, LogOut, ShoppingCart, Package, X, Inbox, Archive, Settings2, Truck, Receipt, ShieldAlert, Wallet, Boxes, Store, History, Users } from 'lucide-react';
 import { useLocation, Link } from 'react-router-dom';
 import logoImg from '../../assets/logo.png';
 import './Sidebar.css';
@@ -42,6 +42,10 @@ const Sidebar = ({ onLogout, isOpen = true, onToggleSidebar }) => {
 
             {/* Day-to-day operations */}
             <div className="menu-section-label">Operations</div>
+            <Link to="/products" className={`menu-item ${isActive('/products')}`}>
+              <Boxes className="menu-icon" />
+              <span>Products</span>
+            </Link>
             <Link to="/purchases" className={`menu-item ${isActive('/purchases')}`}>
               <ShoppingCart className="menu-icon" />
               <span>Purchase</span>
@@ -77,6 +81,16 @@ const Sidebar = ({ onLogout, isOpen = true, onToggleSidebar }) => {
 
             {/* Panel accounts and settings */}
             <div className="menu-section-label">Management</div>
+            {userRole === 'super_admin' && (
+              <Link to="/team" className={`menu-item ${isActive('/team')}`}>
+                <Users className="menu-icon" />
+                <span>Team & Payroll</span>
+              </Link>
+            )}
+            <Link to="/drivers" className={`menu-item ${isActive('/drivers')}`}>
+              <Truck className="menu-icon" />
+              <span>Drivers & Transport</span>
+            </Link>
             <Link to="/packaging-panels" className={`menu-item ${isActive('/packaging-panels')}`}>
               <Boxes className="menu-icon" />
               <span>Packaging Panels</span>

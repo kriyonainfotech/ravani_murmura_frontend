@@ -5,6 +5,8 @@ import { useLossConfig, splitFromSaved, splitError, splitPayload } from '../../u
 import PurchasePaymentFields, { emptyPurchasePayment, purchasePaymentPayload, purchasePaymentError } from './PurchasePaymentFields';
 
 const CompletePurchaseModal = ({ isOpen, onClose, onComplete, item }) => {
+  const [billNumber, setBillNumber] = useState('');
+  const [partyMobileNumber, setPartyMobileNumber] = useState('');
   const [receivedQty, setReceivedQty] = useState('');
   const [loss, setLoss] = useState(splitFromSaved(null));
   // Simple mode: one reason for any gap, saved as the difference
@@ -15,6 +17,8 @@ const CompletePurchaseModal = ({ isOpen, onClose, onComplete, item }) => {
 
   useEffect(() => {
     if (item) {
+      setBillNumber(item.billNumber || '');
+      setPartyMobileNumber(item.partyMobileNumber || '');
       setReceivedQty(item.receivedQuantity || item.quantity || '');
       setLoss(splitFromSaved(item.receiveLoss));
       setReason(item.receiveLoss?.differenceReason || '');
@@ -39,6 +43,11 @@ const CompletePurchaseModal = ({ isOpen, onClose, onComplete, item }) => {
     e.preventDefault();
     if (!receivedQty || isNaN(receivedQty) || Number(receivedQty) <= 0) {
       alert("Please enter a valid received quantity.");
+      return;
+    }
+    const mobileRegex = /^\d{10}$/;
+    if (partyMobileNumber && !mobileRegex.test(partyMobileNumber)) {
+      alert("Party Number (Mobile) must be exactly 10 digits.");
       return;
     }
     let lossPayload;
@@ -68,7 +77,10 @@ const CompletePurchaseModal = ({ isOpen, onClose, onComplete, item }) => {
       alert(payErr);
       return;
     }
-    onComplete(item, Number(receivedQty), lossPayload, purchasePaymentPayload(payment));
+    onComplete(item, Number(receivedQty), lossPayload, purchasePaymentPayload(payment), {
+      billNumber: billNumber.trim(),
+      partyMobileNumber: partyMobileNumber.trim()
+    });
   };
 
   return (
@@ -88,6 +100,34 @@ const CompletePurchaseModal = ({ isOpen, onClose, onComplete, item }) => {
         </>
       }
     >
+      <div className="form-grid" style={{ marginBottom: 16 }}>
+        <div className="form-group">
+          <label className="form-label">Purchase Bill Number</label>
+          <input
+            type="text"
+            className="form-control"
+            value={billNumber}
+            onChange={(e) => setBillNumber(e.target.value)}
+            placeholder="e.g. BILL-1001 / INV-502"
+          />
+        </div>
+        <div className="form-group">
+          <label className="form-label">Party Number (Mobile)</label>
+          <div className="input-affix">
+            <span className="affix">+91</span>
+            <input
+              type="text"
+              maxLength={10}
+              inputMode="numeric"
+              className="form-control"
+              value={partyMobileNumber}
+              onChange={(e) => setPartyMobileNumber(e.target.value.replace(/\D/g, ''))}
+              placeholder="10 digit number"
+            />
+          </div>
+        </div>
+      </div>
+
       <div className="form-group">
         <label className="form-label">Received Quantity (KG)</label>
         <input

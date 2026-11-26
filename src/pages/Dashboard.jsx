@@ -8,6 +8,7 @@ import {
 import PageHeader from '../components/common/PageHeader';
 import WeekBarChart from '../components/common/WeekBarChart';
 import { Kpi, Panel } from '../components/common/DashboardParts';
+import { useCostingUnit, COSTING_UNITS } from '../context/CostingUnitContext';
 import './Dashboard.css';
 
 const money = (n) => (Number(n) || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
@@ -30,6 +31,9 @@ const Dashboard = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [pendingLoss, setPendingLoss] = useState(0);
+
+  const { formatCost, getUnitLabel, getUnitName } = useCostingUnit();
+  const [dashCostUnit, setDashCostUnit] = useState('theli');
 
   // Only the latest request may update the page (React dev mode fires the effect twice,
   // so an older failed request must not leave an error over freshly loaded data)
@@ -92,32 +96,96 @@ const Dashboard = () => {
       ) : (
         <>
           {/* Headline numbers */}
-          <div className={`kpi-grid dash-kpis ${isStore ? 'cols-3' : 'cols-4'}`}>
-            <Kpi color="var(--color-primary)" icon={IndianRupee} label="Today's Sales" value={`₹${money(data.today.amount)}`}
-              meta={`${data.today.bills} bill${data.today.bills !== 1 ? 's' : ''} · ${fmtNum(data.today.theli)} theli`} to="/sales" />
-            <Kpi color="#2a78d6" icon={Receipt} label="This Month" value={`₹${money(data.month.amount)}`}
-              meta={`${data.month.bills} bill${data.month.bills !== 1 ? 's' : ''} · ${fmtNum(data.month.theli)} theli`} to="/sales" />
-            <Kpi color={data.month.profit >= 0 ? 'var(--color-success)' : 'var(--color-danger)'} icon={data.month.profit >= 0 ? TrendingUp : TrendingDown}
-              label={data.month.profit >= 0 ? 'Month Profit' : 'Month Loss'} value={`₹${money(Math.abs(data.month.profit))}`}
-              meta={data.month.amount > 0 ? `${margin.toFixed(1)}% margin` : 'No sales yet this month'} />
-            <Kpi color="var(--color-warning)" icon={Wallet} label="Udhar / Pending" value={`₹${money(data.unpaid.amount)}`}
-              meta={`${data.unpaid.bills} unpaid bill${data.unpaid.bills !== 1 ? 's' : ''}`} to="/sales" />
-            <Kpi color="#7c5cd6" icon={Store} label={isStore ? 'Stock in Store' : 'Store Stock'} value={fmtNum(data.storeStock.packets)} unit="theli"
-              meta={`${fmtNum(data.storeStock.weightKg)} KG · ₹${money(data.storeStock.value)} at cost`} to="/sales" />
-            {isStore ? (
-              <Kpi color="#eb6834" icon={Truck} label="Incoming" value={data.incoming.count} unit={data.incoming.count === 1 ? 'dispatch' : 'dispatches'}
-                meta={data.incoming.count > 0 ? `${fmtNum(data.incoming.packets)} theli to receive` : 'Nothing on the way'} to="/sales" />
-            ) : (
-              <>
-                <Kpi color="#0f9d8a" icon={Warehouse} label="Raw Stock" value={fmtNum(data.rawStock.kg)} unit="KG"
-                  meta={`₹${money(data.rawStock.value)} · ${fmtNum(data.rawStock.withPackagingKg)} KG with packaging`} to="/stocks" />
-                <Kpi color="#eb6834" icon={PackageCheck} label="Ready Theli (Godown)" value={fmtNum(data.readyStock.packets)} unit="theli"
-                  meta={`${fmtNum(data.readyStock.weightKg)} KG · ₹${money(data.readyStock.value)} at cost`} />
-                <Kpi color="#64748b" icon={ShoppingCart} label="Pending Purchases" value={data.pendingPurchases.count}
-                  meta={`₹${money(data.pendingPurchases.amount)} · ${data.activeRuns} machine${data.activeRuns !== 1 ? 's' : ''} running`} to="/purchases" />
-              </>
-            )}
-          </div>
+          {(() => {
+            const storePkts = data.storeStock.packets || 0;
+            const storeKg = data.storeStock.weightKg || 0;
+            const storeGrams = storeKg * 1000;
+            const storeVal = data.storeStock.value || 0;
+
+            let storeValDisplay = fmtNum(storePkts);
+            let storeUnit = 'theli';
+            let storeMeta = '';
+
+            if (dashCostUnit === COSTING_UNITS.KG) {
+              storeValDisplay = fmtNum(storeKg);
+              storeUnit = 'KG';
+              const rateKg = storeKg > 0 ? storeVal / storeKg : 0;
+              storeMeta = `${fmtNum(storePkts)} theli · ₹${money2(rateKg)}/KG at cost`;
+            } else if (dashCostUnit === COSTING_UNITS.GRAM) {
+              storeValDisplay = fmtNum(storeGrams);
+              storeUnit = 'g';
+              const rateG = storeGrams > 0 ? storeVal / storeGrams : 0;
+              storeMeta = `${fmtNum(storePkts)} theli · ₹${formatCost(rateG, 'gram')}/g at cost`;
+            } else {
+              const ratePkt = storePkts > 0 ? storeVal / storePkts : 0;
+              storeMeta = `${fmtNum(storeKg)} KG · ₹${money2(ratePkt)}/theli at cost`;
+            }
+
+            const readyPkts = data.readyStock?.packets || 0;
+            const readyKg = data.readyStock?.weightKg || 0;
+            const readyGrams = readyKg * 1000;
+            const readyVal = data.readyStock?.value || 0;
+
+            let readyValDisplay = fmtNum(readyPkts);
+            let readyUnit = 'theli';
+            let readyMeta = '';
+
+            if (dashCostUnit === COSTING_UNITS.KG) {
+              readyValDisplay = fmtNum(readyKg);
+              readyUnit = 'KG';
+              const rateKg = readyKg > 0 ? readyVal / readyKg : 0;
+              readyMeta = `${fmtNum(readyPkts)} theli · ₹${money2(rateKg)}/KG at cost`;
+            } else if (dashCostUnit === COSTING_UNITS.GRAM) {
+              readyValDisplay = fmtNum(readyGrams);
+              readyUnit = 'g';
+              const rateG = readyGrams > 0 ? readyVal / readyGrams : 0;
+              readyMeta = `${fmtNum(readyPkts)} theli · ₹${formatCost(rateG, 'gram')}/g at cost`;
+            } else {
+              const ratePkt = readyPkts > 0 ? readyVal / readyPkts : 0;
+              readyMeta = `${fmtNum(readyKg)} KG · ₹${money2(ratePkt)}/theli at cost`;
+            }
+
+            const rawKg = data.rawStock?.kg || 0;
+            const rawVal = data.rawStock?.value || 0;
+            let rawCostText = `₹${money(rawVal)}`;
+            if (rawKg > 0) {
+              const rawRateKg = rawVal / rawKg;
+              if (dashCostUnit === COSTING_UNITS.GRAM) {
+                rawCostText += ` (₹${formatCost(rawRateKg / 1000, 'gram')}/g)`;
+              } else if (dashCostUnit === COSTING_UNITS.KG) {
+                rawCostText += ` (₹${money2(rawRateKg)}/KG)`;
+              }
+            }
+
+            return (
+              <div className={`kpi-grid dash-kpis ${isStore ? 'cols-3' : 'cols-4'}`}>
+                <Kpi color="var(--color-primary)" icon={IndianRupee} label="Today's Sales" value={`₹${money(data.today.amount)}`}
+                  meta={`${data.today.bills} bill${data.today.bills !== 1 ? 's' : ''} · ${fmtNum(data.today.theli)} theli`} to="/sales" />
+                <Kpi color="#2a78d6" icon={Receipt} label="This Month" value={`₹${money(data.month.amount)}`}
+                  meta={`${data.month.bills} bill${data.month.bills !== 1 ? 's' : ''} · ${fmtNum(data.month.theli)} theli`} to="/sales" />
+                <Kpi color={data.month.profit >= 0 ? 'var(--color-success)' : 'var(--color-danger)'} icon={data.month.profit >= 0 ? TrendingUp : TrendingDown}
+                  label={data.month.profit >= 0 ? 'Month Profit' : 'Month Loss'} value={`₹${money(Math.abs(data.month.profit))}`}
+                  meta={data.month.amount > 0 ? `${margin.toFixed(1)}% margin` : 'No sales yet this month'} />
+                <Kpi color="var(--color-warning)" icon={Wallet} label="Udhar / Pending" value={`₹${money(data.unpaid.amount)}`}
+                  meta={`${data.unpaid.bills} unpaid bill${data.unpaid.bills !== 1 ? 's' : ''}`} to="/sales" />
+                <Kpi color="#7c5cd6" icon={Store} label={isStore ? 'Stock in Store' : 'Store Stock'} value={storeValDisplay} unit={storeUnit}
+                  meta={storeMeta} to="/sales" />
+                {isStore ? (
+                  <Kpi color="#eb6834" icon={Truck} label="Incoming" value={data.incoming.count} unit={data.incoming.count === 1 ? 'dispatch' : 'dispatches'}
+                    meta={data.incoming.count > 0 ? `${fmtNum(data.incoming.packets)} theli to receive` : 'Nothing on the way'} to="/sales" />
+                ) : (
+                  <>
+                    <Kpi color="#0f9d8a" icon={Warehouse} label="Raw Stock" value={fmtNum(data.rawStock.kg)} unit="KG"
+                      meta={`${rawCostText} · ${fmtNum(data.rawStock.withPackagingKg)} KG with packaging`} to="/stocks" />
+                    <Kpi color="#eb6834" icon={PackageCheck} label={dashCostUnit === COSTING_UNITS.KG ? "Ready Stock (Godown)" : dashCostUnit === COSTING_UNITS.GRAM ? "Ready Stock (Godown)" : "Ready Theli (Godown)"} value={readyValDisplay} unit={readyUnit}
+                      meta={readyMeta} />
+                    <Kpi color="#64748b" icon={ShoppingCart} label="Pending Purchases" value={data.pendingPurchases.count}
+                      meta={`₹${money(data.pendingPurchases.amount)} · ${data.activeRuns} machine${data.activeRuns !== 1 ? 's' : ''} running`} to="/purchases" />
+                  </>
+                )}
+              </div>
+            );
+          })()}
 
           {/* Sales trend + best sellers */}
           <div className="dash-grid">
@@ -143,10 +211,32 @@ const Dashboard = () => {
                         <span className="fw-600">₹{money(p.amount)}</span>
                       </div>
                       <span className="dash-meter"><span style={{ width: `${topMax > 0 ? (p.amount / topMax) * 100 : 0}%` }} /></span>
-                      <div className="dash-top-row cell-sub">
-                        <span>{fmtNum(p.theli)} theli</span>
-                        <span className={p.profit >= 0 ? 'text-success' : 'text-danger'}>{p.profit >= 0 ? 'profit' : 'loss'} ₹{money(Math.abs(p.profit))}</span>
-                      </div>
+                      {(() => {
+                        const grams = p.packetSizeGrams || 200;
+                        const kg = (p.theli * grams) / 1000;
+                        let qtyText = `${fmtNum(p.theli)} theli`;
+                        let rateSub = '';
+                        if (dashCostUnit === COSTING_UNITS.KG) {
+                          qtyText = `${fmtNum(kg)} KG · ${fmtNum(p.theli)} theli`;
+                          const profKg = kg > 0 ? p.profit / kg : 0;
+                          rateSub = ` (₹${money2(Math.abs(profKg))}/KG)`;
+                        } else if (dashCostUnit === COSTING_UNITS.GRAM) {
+                          qtyText = `${fmtNum(p.theli * grams)} g · ${fmtNum(p.theli)} theli`;
+                          const profG = (p.theli * grams) > 0 ? p.profit / (p.theli * grams) : 0;
+                          rateSub = ` (₹${formatCost(Math.abs(profG), 'gram')}/g)`;
+                        } else {
+                          const profPkt = p.theli > 0 ? p.profit / p.theli : 0;
+                          rateSub = ` (₹${money2(Math.abs(profPkt))}/theli)`;
+                        }
+                        return (
+                          <div className="dash-top-row cell-sub">
+                            <span>{qtyText}</span>
+                            <span className={p.profit >= 0 ? 'text-success' : 'text-danger'}>
+                              {p.profit >= 0 ? 'profit' : 'loss'} ₹{money(Math.abs(p.profit))}{rateSub}
+                            </span>
+                          </div>
+                        );
+                      })()}
                     </li>
                   ))}
                 </ul>

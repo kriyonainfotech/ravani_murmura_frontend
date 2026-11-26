@@ -87,7 +87,7 @@ const LossSplit = ({
               ? <>Expected <strong>{fmt(s.expected)} {unit}</strong> · received <strong>{fmt(actual)} {unit}</strong> · usable after wastage <strong>{fmt(s.usable)} {unit}</strong></>
               : mode === 'gap'
               ? <>Expected <strong>{fmt(s.expected)} {unit}</strong> · actual <strong>{fmt(actual)} {unit}</strong> · gap <strong className={s.gap > 0 ? 'text-danger' : ''}>{fmt(s.gap)} {unit}</strong></>
-              : <>Packets taken out of stock: <strong>{fmt(s.expected)} {unit}</strong> ({fmt(actual)} good + {fmt(s.gap)} damaged / missing)</>}
+              : <>Stock taken out: <strong>{fmt(s.expected)} {unit}</strong> ({fmt(actual)} good + {fmt(s.gap)} damaged / missing)</>}
           </p>
         </div>
       </div>
@@ -124,7 +124,7 @@ const LossSplit = ({
             <span className="ls-part-name"><Scale size={14} /> Difference</span>
             <PctLine qty={s.difference} expected={s.expected} limit={limit?.differenceQty} limitUnit={limitUnit} />
           </div>
-          <p className="ls-hint">{isReceived ? 'Expected minus received — calculated automatically' : mode === 'gap' ? 'Weight / count mismatch — the rest of the gap' : 'Packets missing or count mismatch'}</p>
+          <p className="ls-hint">{isReceived ? 'Expected minus received — calculated automatically' : mode === 'gap' ? 'Weight / count mismatch — the rest of the gap' : 'Items missing or count mismatch'}</p>
           {mode !== 'direct' ? (
             <p className="ls-auto">
               {fmt(Math.abs(s.difference))} <span>{unit} {diffLabel}</span>

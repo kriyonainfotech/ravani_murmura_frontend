@@ -12,6 +12,8 @@ import { LossSummary } from '../../../components/common/LossSplit';
 import { useLossConfig, needsApproval } from '../../../utils/lossSplit';
 import { isSuperAdmin } from '../../../utils/sessionGuard';
 import PhotoPicker from '../../../components/common/PhotoPicker';
+import CostingUnitSelector from '../../../components/common/CostingUnitSelector';
+import { useCostingUnit, COSTING_UNITS } from '../../../context/CostingUnitContext';
 
 const FALLBACK_MACHINES = [{ code: '1', name: 'Machine 1', isActive: true }, { code: '2', name: 'Machine 2', isActive: true }];
 const PAUSE_REASONS = ['Lunch / tea break', 'Shift change', 'Power cut', 'Machine fault', 'Waiting for material', 'Cleaning'];
@@ -52,22 +54,13 @@ const fmtMs = (ms) => {
 };
 const yieldPct = (raw, ready) => (Number(raw) > 0 ? Math.round((Number(ready) / Number(raw)) * 100) : 0);
 
-// Roll chips: every mounted roll with how long it lasted; the last one on a running machine is "running".
-// Only the latest `limit` rolls are shown — older ones fold into a "+N earlier" chip so the card keeps its size.
-const RollTrack = ({ rolls = [], running, limit = 8 }) => {
-  const [expanded, setExpanded] = useState(false);
+// Roll chips: compact single-row track with horizontal scroll so the machine card always keeps its size.
+const RollTrack = ({ rolls = [], running }) => {
   if (rolls.length === 0) return <div className="mc-rolls"><span className="text-muted">No roll loaded</span></div>;
 
-  const hidden = expanded ? 0 : Math.max(0, rolls.length - limit);
   return (
     <div className="mc-rolls">
-      {hidden > 0 && (
-        <button type="button" className="mc-roll more" onClick={() => setExpanded(true)} title="Show all rolls">
-          +{hidden} earlier
-        </button>
-      )}
-      {rolls.slice(hidden).map((r, idx) => {
-        const i = hidden + idx;
+      {rolls.map((r, i) => {
         const isCurrent = running && i === rolls.length - 1;
         const next = rolls[i + 1];
         return (
@@ -76,15 +69,12 @@ const RollTrack = ({ rolls = [], running, limit = 8 }) => {
             className={`mc-roll ${isCurrent ? 'current' : 'done'}`}
             title={`Roll ${i + 1} loaded at ${fmtDateTime(r.mountedAt)}${next ? ` · finished at ${fmtDateTime(next.mountedAt)}` : ''}`}
           >
-            {isCurrent ? <span className="mc-pulse" /> : <Check size={12} />}
+            {isCurrent ? <span className="mc-pulse" /> : <Check size={11} />}
             Roll {i + 1}
             <small>{next ? elapsed(r.mountedAt, next.mountedAt) : fmtTime(r.mountedAt)}</small>
           </span>
         );
       })}
-      {expanded && rolls.length > limit && (
-        <button type="button" className="mc-roll more" onClick={() => setExpanded(false)}>Show less</button>
-      )}
     </div>
   );
 };
@@ -110,7 +100,9 @@ const MachineTab = () => {
   // Form State
   const [machineNumber, setMachineNumber] = useState('1');
   const [stockId, setStockId] = useState('');
+  const [selectedProduct, setSelectedProduct] = useState('');
   const [plannedRaw, setPlannedRaw] = useState('');
+  const [startRawUnit, setStartRawUnit] = useState('KG');
   const [rollType] = useState('250g Roll');
   const user = JSON.parse(localStorage.getItem('user') || '{}');
   // Only the admin edits or deletes runs; packaging staff start, pause and finish them
@@ -120,25 +112,103 @@ const MachineTab = () => {
 
   // Complete State
   const [actualRaw, setActualRaw] = useState('');
+  const [actualRawUnit, setActualRawUnit] = useState('KG');
   const [actualRolls, setActualRolls] = useState('');
   const [readyProductType, setReadyProductType] = useState('');
   const [settingsProducts, setSettingsProducts] = useState([]);
   const [packetSize, setPacketSize] = useState('250');
   const [readyWeight, setReadyWeight] = useState('');
+  const [finishCostOptions, setFinishCostOptions] = useState([]);
+  const [finishSelectedCostType, setFinishSelectedCostType] = useState('weighted');
+  const [finishSelectedCostPerKg, setFinishSelectedCostPerKg] = useState('');
+  const [readyWeightUnit, setReadyWeightUnit] = useState('KG');
   const [actualPackets, setActualPackets] = useState('');
+  const [completionUnit, setCompletionUnit] = useState('kg');
   // The whole raw-vs-ready gap is saved as wastage with one reason; the admin reviews it later
   const [wasteReason, setWasteReason] = useState('');
   const [wasteNote, setWasteNote] = useState('');
+  const [finishNotes, setFinishNotes] = useState('');
   const [wastePhoto, setWastePhoto] = useState('');
   const [finishEdit, setFinishEdit] = useState(false);
   const lossConfig = useLossConfig();
+  const { costingUnit, convertCost, formatCost, getUnitLabel, getUnitName } = useCostingUnit();
+  const [finishCostUnit, setFinishCostUnit] = useState(costingUnit || 'kg');
+  const [infoCostUnit, setInfoCostUnit] = useState(costingUnit || 'kg');
 
   // Run Edit State
   const [showRunEditModal, setShowRunEditModal] = useState(false);
   const [editRun, setEditRun] = useState(null);
   const [editActualRaw, setEditActualRaw] = useState('');
+  const [editRawUnit, setEditRawUnit] = useState('KG');
   const [editReadyWeight, setEditReadyWeight] = useState('');
+  const [editWeightUnit, setEditWeightUnit] = useState('KG');
   const [editPackets, setEditPackets] = useState('');
+  const [editRolls, setEditRolls] = useState('');
+
+  const handleStartRawUnitChange = (unit) => {
+    if (unit === startRawUnit) return;
+    setStartRawUnit(unit);
+    if (plannedRaw !== '') {
+      const num = Number(plannedRaw);
+      if (!isNaN(num)) {
+        const converted = unit === 'GM' ? Number((num * 1000).toFixed(4)) : Number((num / 1000).toFixed(4));
+        setPlannedRaw(String(converted));
+      }
+    }
+  };
+
+  const handleReadyWeightUnitChange = (unit) => {
+    if (unit === readyWeightUnit) return;
+    setReadyWeightUnit(unit);
+    if (readyWeight !== '') {
+      const num = Number(readyWeight);
+      if (!isNaN(num)) {
+        const converted = unit === 'GM' ? Number((num * 1000).toFixed(4)) : Number((num / 1000).toFixed(4));
+        setReadyWeight(String(converted));
+        const selected = settingsProducts.find(p => p.productName === readyProductType);
+        if (selected) {
+          const kg = unit === 'GM' ? converted / 1000 : converted;
+          setActualPackets(Math.floor(kg * selected.packetsPerKg));
+        }
+      }
+    }
+  };
+
+  const handleActualRawUnitChange = (unit) => {
+    if (unit === actualRawUnit) return;
+    setActualRawUnit(unit);
+    if (actualRaw !== '') {
+      const num = Number(actualRaw);
+      if (!isNaN(num)) {
+        const converted = unit === 'GM' ? Number((num * 1000).toFixed(4)) : Number((num / 1000).toFixed(4));
+        setActualRaw(String(converted));
+      }
+    }
+  };
+
+  const handleEditRawUnitChange = (unit) => {
+    if (unit === editRawUnit) return;
+    setEditRawUnit(unit);
+    if (editActualRaw !== '') {
+      const num = Number(editActualRaw);
+      if (!isNaN(num)) {
+        const converted = unit === 'GM' ? Number((num * 1000).toFixed(4)) : Number((num / 1000).toFixed(4));
+        setEditActualRaw(String(converted));
+      }
+    }
+  };
+
+  const handleEditWeightUnitChange = (unit) => {
+    if (unit === editWeightUnit) return;
+    setEditWeightUnit(unit);
+    if (editReadyWeight !== '') {
+      const num = Number(editReadyWeight);
+      if (!isNaN(num)) {
+        const converted = unit === 'GM' ? Number((num * 1000).toFixed(4)) : Number((num / 1000).toFixed(4));
+        setEditReadyWeight(String(converted));
+      }
+    }
+  };
 
   const fetchProducts = async () => {
     try {
@@ -200,32 +270,66 @@ const MachineTab = () => {
 
   const freeRawOf = (s) => (Number(s?.packagingGodownQuantity) || 0) - (Number(s?.packagingGodownReservedQuantity) || 0);
 
-  const handleBatchChange = (e) => {
-    const id = e.target.value;
-    setStockId(id);
-    const selectedBatch = godownStock.find(s => s._id === id);
-    if (selectedBatch) {
-      setPlannedRaw(freeRawOf(selectedBatch));
+  const getRawProducts = (stocks) => {
+    const map = new Map();
+    (stocks || []).forEach(s => {
+      const free = freeRawOf(s);
+      if (free <= 0) return;
+      const name = (s.productName || '').trim();
+      if (!name) return;
+      const cur = map.get(name) || { productName: name, totalFree: 0, rolls: 0, primaryStockId: s._id };
+      cur.totalFree += free;
+      cur.rolls += (Number(s.packagingRollQuantity) || 0);
+      map.set(name, cur);
+    });
+    return Array.from(map.values()).map(p => ({
+      label: `${p.productName} · ${fmtNum(p.totalFree)} KG free`,
+      value: p.productName,
+      productName: p.productName,
+      totalFree: p.totalFree,
+      rolls: p.rolls,
+      primaryStockId: p.primaryStockId
+    }));
+  };
+
+  const handleRawProductChange = (eOrOpt) => {
+    const prodName = eOrOpt?.value !== undefined ? eOrOpt.value : eOrOpt?.target?.value || '';
+    setSelectedProduct(prodName);
+    const prodList = getRawProducts(godownStock);
+    const found = prodList.find(p => p.productName === prodName);
+    if (found) {
+      setStockId(found.primaryStockId);
+      const freeKg = found.totalFree;
+      setPlannedRaw(startRawUnit === 'GM' ? String(Number((freeKg * 1000).toFixed(4))) : String(freeKg));
     } else {
+      setStockId('');
       setPlannedRaw('');
     }
   };
 
   const handleEditRun = (run) => {
     setEditRun(run);
-    setEditActualRaw(run.actualRawConsumed || '');
+    setEditActualRaw(run.actualRawConsumed ?? run.plannedRawMaterial ?? '');
+    setEditRawUnit('KG');
     setEditReadyWeight(run.actualReadyWeight ?? run.readyWeightKg ?? '');
+    setEditWeightUnit('KG');
     setEditPackets(run.actualPackets ?? run.totalReadyPackets ?? '');
+    setEditRolls(run.actualRollsConsumed ?? run.mountedRolls?.length ?? 1);
     setShowRunEditModal(true);
   };
 
   const handleEditRunSubmit = async (e) => {
     e.preventDefault();
     try {
+      const rawKg = editRawUnit === 'GM' ? Number(editActualRaw) / 1000 : Number(editActualRaw);
+      const readyKg = editWeightUnit === 'GM' ? Number(editReadyWeight) / 1000 : Number(editReadyWeight);
       await axios.put(`${import.meta.env.VITE_API_URL}/machine/${editRun._id}`, {
-        actualRawConsumed: Number(editActualRaw),
-        actualReadyWeight: Number(editReadyWeight),
-        actualPackets: Number(editPackets)
+        actualRawConsumed: rawKg,
+        actualReadyWeight: readyKg,
+        readyWeightKg: readyKg,
+        actualPackets: editRun?.costingUnit === 'kg' ? 0 : Number(editPackets || 0),
+        totalReadyPackets: editRun?.costingUnit === 'kg' ? 0 : Number(editPackets || 0),
+        actualRollsConsumed: Number(editRolls || 0)
       });
       setShowRunEditModal(false);
       fetchActiveRuns();
@@ -251,10 +355,14 @@ const MachineTab = () => {
   const openStartModal = (machine) => {
     const free = machines.filter(m => m.isActive).map(m => String(m.code)).find(c => !activeRuns.some(r => String(r.machineNumber) === c));
     setMachineNumber(machine || free || String(machines.find(m => m.isActive)?.code || ''));
-    // First godown batch with free raw material, fully loaded
-    const batch = godownStock.find(s => freeRawOf(s) > 0);
-    setStockId(batch ? batch._id : '');
-    setPlannedRaw(batch ? freeRawOf(batch) : '');
+    
+    // First product with free raw material, fully loaded
+    const prodList = getRawProducts(godownStock);
+    const first = prodList[0];
+    setSelectedProduct(first ? first.productName : '');
+    setStockId(first ? first.primaryStockId : '');
+    setStartRawUnit('KG');
+    setPlannedRaw(first ? String(first.totalFree) : '');
     setOperator(defaultOperator);
     setShowStartModal(true);
   };
@@ -265,18 +373,27 @@ const MachineTab = () => {
       alert('Please select a machine. You can add machines in Settings.');
       return;
     }
-    if (!stockId) {
-      alert('Please select a raw material batch');
+    if (!selectedProduct && !stockId) {
+      alert('Please select a raw material product');
       return;
     }
-    // Roll 1 is loaded on start, so the batch needs at least one free roll
-    if (rollsLeftFor(stockId) === 0) {
+    // Check rolls for the product
+    if (selectedProduct && rollsLeftForProduct(selectedProduct) === 0) {
+      alert('No roll left for this product. All its rolls are already loaded on other machines.\n\nSend more rolls to packaging first.');
+      return;
+    } else if (!selectedProduct && rollsLeftFor(stockId) === 0) {
       alert('No roll left for this batch. All its rolls are already loaded on other machines.\n\nSend more rolls to packaging first.');
       return;
     }
+    const plannedRawKg = startRawUnit === 'GM' ? Number(plannedRaw) / 1000 : Number(plannedRaw);
     try {
       await axios.post(`${import.meta.env.VITE_API_URL}/machine/start`, {
-        machineNumber, stockId, plannedRawQuantity: Number(plannedRaw), rollType, operatorName: operator
+        machineNumber,
+        productName: selectedProduct,
+        stockId,
+        plannedRawQuantity: plannedRawKg,
+        rollType,
+        operatorName: operator
       });
       setShowStartModal(false);
       fetchActiveRuns();
@@ -341,25 +458,32 @@ const MachineTab = () => {
     }
   };
 
-  const handleProductChange = (e) => {
-    const pName = e.target.value;
+  const handleProductChange = (valOrOpt) => {
+    const rawVal = typeof valOrOpt === 'object' && valOrOpt?.value !== undefined ? valOrOpt.value : (valOrOpt?.target?.value ?? valOrOpt);
+    const [pName, pGrams] = String(rawVal).includes('___') ? String(rawVal).split('___') : [rawVal, ''];
     setReadyProductType(pName);
-    const selected = settingsProducts.find(p => p.productName === pName);
-    if (selected) {
-      setPacketSize(selected.packetSizeGrams);
-      // Auto-calculate packets if readyWeight is already filled
-      if (readyWeight) {
-        setActualPackets(Math.floor(Number(readyWeight) * selected.packetsPerKg));
-      }
+    const selected = settingsProducts.find(p => p.productName.trim().toLowerCase() === pName.trim().toLowerCase() && (!pGrams || Number(p.packetSizeGrams) === Number(pGrams)))
+      || settingsProducts.find(p => p.productName.trim().toLowerCase() === pName.trim().toLowerCase());
+    const grams = selected ? selected.packetSizeGrams : (Number(pGrams) || 200);
+    setPacketSize(grams);
+    const ppk = selected ? (selected.packetsPerKg || Math.round(1000 / grams)) : (grams > 0 ? 1000 / grams : 5);
+    if (readyWeight !== '') {
+      const kg = readyWeightUnit === 'GM' ? Number(readyWeight) / 1000 : Number(readyWeight);
+      setActualPackets(Math.floor(kg * ppk));
     }
   };
 
   const handleWeightChange = (e) => {
     const w = e.target.value;
     setReadyWeight(w);
-    const selected = settingsProducts.find(p => p.productName === readyProductType);
-    if (selected && w) {
-      setActualPackets(Math.floor(Number(w) * selected.packetsPerKg));
+    const selected = settingsProducts.find(p => p.productName.trim().toLowerCase() === readyProductType.trim().toLowerCase() && Number(p.packetSizeGrams) === Number(packetSize))
+      || settingsProducts.find(p => p.productName.trim().toLowerCase() === readyProductType.trim().toLowerCase());
+    const ppk = selected ? Number(selected.packetsPerKg) : (Number(packetSize) > 0 ? 1000 / Number(packetSize) : 5);
+    if (w !== '') {
+      const kg = readyWeightUnit === 'GM' ? Number(w) / 1000 : Number(w);
+      setActualPackets(Math.floor(kg * ppk));
+    } else {
+      setActualPackets('');
     }
   };
 
@@ -372,24 +496,84 @@ const MachineTab = () => {
   const handleOpenCompleteModal = (run) => {
     setSelectedRun(run);
     setActualRaw(run.plannedRawQuantity || '');
+    setActualRawUnit('KG');
     setActualRolls(String(Math.max(1, run.mountedRolls?.length || 0)));
-    const product = productForRun(run);
-    setReadyProductType(product ? product.productName : '');
-    if (product) setPacketSize(product.packetSizeGrams);
-    setReadyWeight('');
+
+    const batch = godownStock.find(s => String(s._id) === String(run.stockId?._id || run.stockId) || s.batchId === run.stockBatchId);
+    const runProd = run.productName || batch?.productName || 'Raw Murmura';
+    const matchingProduct = settingsProducts.find(p => p.productName.trim().toLowerCase() === runProd.trim().toLowerCase()) || productForRun(run) || settingsProducts[0];
+
+    setCompletionUnit('theli');
+    setFinishCostUnit('theli');
+
+    if (matchingProduct) {
+      setReadyProductType(matchingProduct.productName);
+      const grams = matchingProduct.packetSizeGrams || '200';
+      setPacketSize(grams);
+    } else {
+      setReadyProductType(runProd);
+      setPacketSize('200');
+    }
     setActualPackets('');
+
+    setReadyWeight('');
+    setReadyWeightUnit('KG');
     setWasteReason('');
     setWasteNote('');
+    setFinishNotes('');
     setWastePhoto('');
     setFinishEdit(false);
+
+    // Calculate costing options from allocated raw batches
+    const allocs = run.batchAllocations || [];
+    const extras = 10;
+    const totalQ = allocs.reduce((a, b) => a + (Number(b.quantity) || 0), 0);
+    const avgRaw = totalQ > 0
+      ? (allocs.reduce((a, b) => a + (Number(b.quantity) || 0) * (Number(b.purchaseRate) || 0), 0) / totalQ)
+      : (Number(run.stockId?.purchaseRate) || 45);
+    const weightedCost = Number((avgRaw + extras).toFixed(2));
+
+    const options = allocs.map(b => ({
+      key: b.batchId,
+      batchId: b.batchId,
+      label: `${b.batchId} (₹${(Number(b.purchaseRate || 0) + extras).toFixed(2)}/KG)`,
+      rate: Number((Number(b.purchaseRate || 0) + extras).toFixed(2))
+    }));
+
+    setFinishCostOptions(options);
+    setFinishSelectedCostType('weighted');
+    setFinishSelectedCostPerKg(String(weightedCost));
+
     setShowCompleteModal(true);
+  };
+
+  const handleCompletionUnitChange = (unit) => {
+    setCompletionUnit(unit);
+    setFinishCostUnit(unit);
+    const runProd = selectedRun?.productName || 'Raw Murmura';
+    const matchingProduct = settingsProducts.find(p => p.productName.trim().toLowerCase() === runProd.trim().toLowerCase()) || productForRun(selectedRun) || settingsProducts[0];
+    const pName = matchingProduct ? matchingProduct.productName : runProd;
+    setReadyProductType(pName);
+    const grams = matchingProduct ? matchingProduct.packetSizeGrams : '200';
+    setPacketSize(grams);
+    if (readyWeight !== '') {
+      const kg = readyWeightUnit === 'GM' ? Number(readyWeight) / 1000 : Number(readyWeight);
+      const ppk = matchingProduct ? (matchingProduct.packetsPerKg || Math.round(1000 / grams)) : (1000 / grams);
+      setActualPackets(Math.floor(kg * ppk));
+    } else {
+      setActualPackets('');
+    }
   };
 
   const handleCompleteRun = async (e) => {
     e.preventDefault();
-    if (!readyProductType) {
+    const finalReadyProduct = completionUnit === 'kg'
+      ? (selectedRun?.productName || readyProductType || 'Raw Murmura')
+      : (readyProductType || selectedRun?.productName || 'Raw Murmura');
+
+    if (!finalReadyProduct) {
       setFinishEdit(true);
-      alert('Pick the product');
+      alert('Product name is required');
       return;
     }
     if (cRolls > cRollMax) {
@@ -408,14 +592,23 @@ const MachineTab = () => {
       alert('Type the reason');
       return;
     }
+    const rawKg = actualRawUnit === 'GM' ? Number(actualRaw) / 1000 : Number(actualRaw);
+    const readyKg = readyWeightUnit === 'GM' ? Number(readyWeight) / 1000 : Number(readyWeight);
+    const selectedProd = settingsProducts.find(p => p.productName.trim().toLowerCase() === finalReadyProduct.trim().toLowerCase()) || productForRun(selectedRun);
+    const ppk = selectedProd ? Number(selectedProd.packetsPerKg) : (Number(packetSize) > 0 ? 1000 / Number(packetSize) : 5);
+    const finalPackets = (actualPackets !== '' && Number(actualPackets) > 0) ? Number(actualPackets) : Math.floor(readyKg * ppk);
+    const finalPacketSize = Number(packetSize || (selectedProd ? selectedProd.packetSizeGrams : 200));
+
     try {
       await axios.put(`${import.meta.env.VITE_API_URL}/machine/${selectedRun._id}/complete`, {
-        actualRawConsumed: Number(actualRaw),
+        actualRawConsumed: rawKg,
         actualRollsConsumed: Number(actualRolls),
-        readyProductType,
-        packetSizeGrams: Number(packetSize),
-        readyWeightKg: Number(readyWeight),
-        totalReadyPackets: Number(actualPackets),
+        readyProductType: finalReadyProduct,
+        packetSizeGrams: finalPacketSize,
+        readyWeightKg: readyKg,
+        totalReadyPackets: finalPackets,
+        costingUnit: completionUnit,
+        selectedCostPerKg: finishSelectedCostPerKg ? Number(finishSelectedCostPerKg) : undefined,
         loss: {
           wastageQty: cGap > 0 ? cGap : 0,
           wastageReason: cGap > 0 ? wasteReason : '',
@@ -424,14 +617,15 @@ const MachineTab = () => {
           differenceNote: '',
           ...(cGap > 0 && wastePhoto ? { photo: wastePhoto } : {})
         },
-        operatorName: selectedRun.operatorName
+        operatorName: selectedRun.operatorName,
+        notes: (finishNotes || wasteNote || '').trim()
       });
       setShowCompleteModal(false);
       fetchActiveRuns();
       fetchHistoryRuns();
       fetchGodownStock();
     } catch (err) {
-      alert(err.response?.data?.message || 'Error completing run');
+      alert(err.response?.data?.message || err.message || 'Error completing run');
     }
   };
 
@@ -442,6 +636,17 @@ const MachineTab = () => {
     if (!s) return null;
     const mounted = activeRuns.filter(r => r.stockId === stockRef).reduce((a, r) => a + (r.mountedRolls?.length || 0), 0);
     return Math.max(0, (Number(s.packagingRollQuantity) || 0) - mounted);
+  };
+
+  // Rolls still in godown for a product across all its batches
+  const rollsLeftForProduct = (prodName) => {
+    if (!prodName) return 0;
+    const prodBatches = godownStock.filter(s => (s.productName || '').trim().toLowerCase() === prodName.trim().toLowerCase());
+    const totalRolls = prodBatches.reduce((sum, s) => sum + (Number(s.packagingRollQuantity) || 0), 0);
+    const mounted = activeRuns
+      .filter(r => (r.productName || '').trim().toLowerCase() === prodName.trim().toLowerCase())
+      .reduce((sum, r) => sum + (r.mountedRolls?.length || 0), 0);
+    return Math.max(0, totalRolls - mounted);
   };
 
   // Machines that are on, plus any machine that still has a run in progress
@@ -478,24 +683,63 @@ const MachineTab = () => {
     label: activeRuns.some(r => String(r.machineNumber) === String(m.code)) ? `${m.name} (busy)` : m.name,
     value: String(m.code)
   }));
-  const batchOptions = godownStock
-    .filter(s => freeRawOf(s) > 0)
-    .map(s => ({
-      label: `${s.batchId} · ${s.productName} · ${fmtNum(freeRawOf(s))} KG free`,
-      value: s._id
-    }));
-  const productOptions = settingsProducts.map(p => ({ label: p.productName, value: p.productName }));
+  const rawProductOptions = useMemo(() => {
+    return getRawProducts(godownStock);
+  }, [godownStock]);
+  const productOptions = settingsProducts.map(p => {
+    const ppk = p.packetsPerKg || (p.packetSizeGrams ? Math.round(1000 / p.packetSizeGrams) : 5);
+    return {
+      label: `${p.productName} (${p.packetSizeGrams}g · ${ppk} pkts/KG)`,
+      value: `${p.productName}___${p.packetSizeGrams}`,
+      productName: p.productName,
+      packetSizeGrams: p.packetSizeGrams,
+      packetsPerKg: ppk
+    };
+  });
 
-  // start modal preview
-  const startBatch = godownStock.find(s => s._id === stockId);
-  const startFree = freeRawOf(startBatch);
-  const startOver = startBatch && Number(plannedRaw) > startFree;
-  const startRolls = startBatch ? rollsLeftFor(startBatch._id) : null;
+  const theliPacketOptions = useMemo(() => {
+    const runName = (selectedRun?.productName || '').trim().toLowerCase();
+    const matching = settingsProducts.filter(p => p.productName.trim().toLowerCase() === runName);
+    const list = matching.length > 0 ? matching : settingsProducts;
+    return list.map(p => {
+      const ppk = p.packetsPerKg || (p.packetSizeGrams ? Math.round(1000 / p.packetSizeGrams) : 5);
+      return {
+        label: `${p.packetSizeGrams}g (${ppk} theli/KG)${p.productName.toLowerCase() !== runName ? ` · ${p.productName}` : ''}`,
+        value: `${p.productName}___${p.packetSizeGrams}`,
+        productName: p.productName,
+        packetSizeGrams: p.packetSizeGrams,
+        packetsPerKg: ppk
+      };
+    });
+  }, [settingsProducts, selectedRun]);
+
+  const kgProductOptions = useMemo(() => {
+    const names = new Set();
+    if (selectedRun?.productName) names.add(selectedRun.productName);
+    godownStock.forEach(s => { if (s.productName) names.add(s.productName); });
+    settingsProducts.forEach(p => { if (p.productName) names.add(p.productName); });
+    historyRuns.forEach(r => {
+      if (r.productName) names.add(r.productName);
+      if (r.readyProductType) names.add(r.readyProductType);
+    });
+    return Array.from(names).filter(Boolean).map(name => ({
+      label: `${name} (KG)`,
+      value: name,
+      productName: name
+    }));
+  }, [selectedRun, godownStock, settingsProducts, historyRuns]);
+
+  // start modal preview (Product-wise)
+  const currentRawProduct = rawProductOptions.find(p => p.productName === selectedProduct);
+  const startFree = currentRawProduct ? currentRawProduct.totalFree : (freeRawOf(godownStock.find(s => s._id === stockId)) || 0);
+  const plannedRawKg = plannedRaw !== '' ? (startRawUnit === 'GM' ? Number(plannedRaw) / 1000 : Number(plannedRaw)) : 0;
+  const startOver = (currentRawProduct || stockId) && plannedRaw !== '' && plannedRawKg > startFree;
+  const startRolls = selectedProduct ? rollsLeftForProduct(selectedProduct) : (stockId ? rollsLeftFor(stockId) : null);
   const machineBusy = activeRuns.some(r => String(r.machineNumber) === String(machineNumber));
 
   // complete modal preview
-  const cRaw = Number(actualRaw) || 0;
-  const cReady = Number(readyWeight) || 0;
+  const cRaw = actualRaw !== '' ? (actualRawUnit === 'GM' ? Number(actualRaw) / 1000 : Number(actualRaw)) : 0;
+  const cReady = readyWeight !== '' ? (readyWeightUnit === 'GM' ? Number(readyWeight) / 1000 : Number(readyWeight)) : 0;
   const cGap = readyWeight !== '' ? Math.round((cRaw - cReady) * 1000) / 1000 : 0;
   const cYield = readyWeight !== '' ? yieldPct(cRaw, cReady) : null;
   const cReadyTooHigh = readyWeight !== '' && cReady > cRaw;
@@ -538,7 +782,7 @@ const MachineTab = () => {
           <span className="kpi-icon"><PackageCheck size={18} /></span>
           <p className="kpi-label">Packed Today</p>
           <p className="kpi-value">{fmtNum(stats.todayKg)} <span>KG</span></p>
-          <p className="kpi-meta">{fmtNum(stats.todayPackets)} packets</p>
+          <p className="kpi-meta">{fmtNum(stats.todayPackets)} theli</p>
         </div>
         <div className="kpi-card" style={{ '--kpi-color': '#2a78d6' }}>
           <span className="kpi-icon"><Gauge size={18} /></span>
@@ -623,17 +867,18 @@ const MachineTab = () => {
 
               <div className="mc-facts">
                 <div>
-                  <p className="detail-label">Batch</p>
-                  <p className="detail-value">{run.stockBatchId}</p>
-                  <span className="cell-sub">{run.productName}</span>
+                  <p className="detail-label">Product</p>
+                  <p className="detail-value">{run.productName || '—'}</p>
+                  <span className="cell-sub">{run.stockBatchId ? `Batch: ${run.stockBatchId}` : ''}</span>
                 </div>
                 <div>
                   <p className="detail-label">Raw Loaded</p>
                   <p className="detail-value">{fmtNum(run.plannedRawQuantity)} KG</p>
                   {(() => {
-                    // What is left of this batch besides what went on this machine
-                    const batch = godownStock.find(s => s._id === run.stockId);
-                    return batch ? <span className="cell-sub">{fmtNum(freeRawOf(batch))} KG still in godown</span> : null;
+                    // What is left of this product in godown
+                    const prods = getRawProducts(godownStock);
+                    const prodInfo = prods.find(p => p.productName === run.productName);
+                    return prodInfo ? <span className="cell-sub">{fmtNum(prodInfo.totalFree)} KG still in godown</span> : null;
                   })()}
                 </div>
                 <div>
@@ -660,8 +905,8 @@ const MachineTab = () => {
                 )}
                 {rolls.length > 1 && (
                   <>
-                    <p className="mc-roll-sub">Roll history</p>
-                    <RollTrack rolls={rolls} running={!paused} limit={4} />
+                    <p className="mc-roll-sub">Roll history ({rolls.length})</p>
+                    <RollTrack rolls={rolls} running={!paused} />
                   </>
                 )}
               </div>
@@ -688,16 +933,8 @@ const MachineTab = () => {
                   <X size={14} /> Cancel
                 </button>
                 <span className="mc-actions-spacer" />
-                {canEdit && (
-                  <>
-                    {isSuperAdmin() && (
-                    <button className="icon-btn edit" title="Edit" onClick={() => handleEditRun(run)}><Edit size={16} /></button>
-                    )}
-                    {isSuperAdmin() && (
-                    <button className="icon-btn delete" title="Cancel & delete run" onClick={() => handleDeleteRun(run._id)}><Trash2 size={16} /></button>
-                    )}
-                  </>
-                )}
+                <button className="icon-btn edit" title="Edit" onClick={() => handleEditRun(run)}><Edit size={16} /></button>
+                <button className="icon-btn delete" title="Cancel & delete run" onClick={() => handleDeleteRun(run._id)}><Trash2 size={16} /></button>
               </div>
             </div>
           );
@@ -724,9 +961,9 @@ const MachineTab = () => {
           <thead>
             <tr>
               <th>Run</th>
-              <th>Batch</th>
+              <th>Product</th>
               <th>Raw → Ready</th>
-              <th>Packets</th>
+              <th>Ready Qty</th>
               <th>Rolls</th>
               <th>Status</th>
               <th>Actions</th>
@@ -736,15 +973,16 @@ const MachineTab = () => {
             {historyPager.pageItems.map(run => {
               const y = yieldPct(run.actualRawConsumed, run.readyWeightKg);
               const completed = run.status === 'COMPLETED';
+              const unit = run.costingUnit || run.stockId?.costingUnit || 'theli';
               return (
                 <tr key={run._id}>
                   <td data-label="Run" className="cell-primary">
                     {nameOf(run.machineNumber)}
                     <span className="cell-sub" style={{ fontWeight: 400 }}>{fmtDate(run.endTime || run.startTime)} · {run.operatorName || '-'}</span>
                   </td>
-                  <td data-label="Batch">
-                    <span className="fw-600">{run.stockBatchId}</span>
-                    <span className="cell-sub">{run.readyProductType || run.productName}{run.packetSizeGrams ? ` · ${run.packetSizeGrams}g` : ''}</span>
+                  <td data-label="Product">
+                    <span className="fw-600">{run.productName || run.readyProductType || '—'}</span>
+                    <span className="cell-sub">{run.stockBatchId ? `Batch: ${run.stockBatchId}` : ''}{run.packetSizeGrams && unit !== 'kg' ? ` · ${run.packetSizeGrams}g` : ''}</span>
                   </td>
                   <td data-label="Raw → Ready">
                     {completed ? (
@@ -757,7 +995,24 @@ const MachineTab = () => {
                       </div>
                     ) : <span className="text-muted">—</span>}
                   </td>
-                  <td data-label="Packets" className="fw-600">{fmtNum(run.totalReadyPackets)}</td>
+                  <td data-label="Ready Qty" className="fw-600">
+                    {unit === 'kg' ? (
+                      <>
+                        <div>{fmtNum(run.readyWeightKg)} KG</div>
+                        {run.totalReadyPackets > 0 && <span className="cell-sub">{fmtNum(run.totalReadyPackets)} theli</span>}
+                      </>
+                    ) : unit === 'gram' ? (
+                      <>
+                        <div>{fmtNum(run.readyWeightKg * 1000)} GM</div>
+                        {run.totalReadyPackets > 0 && <span className="cell-sub">{fmtNum(run.totalReadyPackets)} theli</span>}
+                      </>
+                    ) : (
+                      <>
+                        <div>{fmtNum(run.totalReadyPackets)} theli</div>
+                        {run.readyWeightKg > 0 && <span className="cell-sub">{fmtNum(run.readyWeightKg)} KG</span>}
+                      </>
+                    )}
+                  </td>
                   <td data-label="Rolls">
                     {fmtNum(run.actualRollsConsumed || run.mountedRolls?.length || 0)}
                     <span className="cell-sub">{fmtMs(runMs(run, run.endTime))}{run.pauses?.length ? ` · ${run.pauses.length} pause${run.pauses.length !== 1 ? 's' : ''}` : ''}</span>
@@ -768,16 +1023,8 @@ const MachineTab = () => {
                   <td data-label="Actions" className="cell-actions">
                     <div className="action-group">
                       <button className="icon-btn view" title="View Details" onClick={() => { setInfoRun(run); setShowInfoModal(true); }}><Eye size={16} /></button>
-                      {canEdit && (
-                        <>
-                          {isSuperAdmin() && (
-                          <button className="icon-btn edit" title="Edit" onClick={() => handleEditRun(run)}><Edit size={16} /></button>
-                          )}
-                          {isSuperAdmin() && (
-                          <button className="icon-btn delete" title="Delete" onClick={() => handleDeleteRun(run._id)}><Trash2 size={16} /></button>
-                          )}
-                        </>
-                      )}
+                      <button className="icon-btn edit" title="Edit" onClick={() => handleEditRun(run)}><Edit size={16} /></button>
+                      <button className="icon-btn delete" title="Delete" onClick={() => handleDeleteRun(run._id)}><Trash2 size={16} /></button>
                     </div>
                   </td>
                 </tr>
@@ -795,7 +1042,7 @@ const MachineTab = () => {
       <Modal
         isOpen={showInfoModal && !!infoRun}
         title={infoRun ? `${nameOf(infoRun.machineNumber)} · Run Details` : ''}
-        subtitle={infoRun ? `${infoRun.runId} · ${infoRun.stockBatchId}` : ''}
+        subtitle={infoRun ? `${infoRun.productName || infoRun.readyProductType} · ${infoRun.runId}` : ''}
         size="lg"
         onClose={() => setShowInfoModal(false)}
         footer={<button type="button" onClick={() => setShowInfoModal(false)} className="btn-secondary">Close</button>}
@@ -806,7 +1053,7 @@ const MachineTab = () => {
             <>
               <div className="mc-detail-stats">
                 <div><p className="detail-label">Raw Used</p><p className="mc-big">{fmtNum(infoRun.actualRawConsumed)} <span>KG</span></p><span className="cell-sub">planned {fmtNum(infoRun.plannedRawQuantity)} KG</span></div>
-                <div><p className="detail-label">Ready Weight</p><p className="mc-big">{fmtNum(infoRun.readyWeightKg)} <span>KG</span></p><span className="cell-sub">{fmtNum(infoRun.totalReadyPackets)} packets</span></div>
+                <div><p className="detail-label">Ready Weight</p><p className="mc-big">{fmtNum(infoRun.readyWeightKg)} <span>KG</span></p><span className="cell-sub">{fmtNum(infoRun.totalReadyPackets)} theli</span></div>
                 <div><p className="detail-label">Yield</p><p className="mc-big">{y}<span>%</span></p><span className={`cell-sub ${infoRun.wastageWeightKg > 0 ? 'text-danger' : ''}`}>{fmtNum(infoRun.wastageWeightKg)} KG wastage</span></div>
               </div>
 
@@ -815,7 +1062,7 @@ const MachineTab = () => {
 
               <h3 className="detail-section-title">Run Info</h3>
               <div className="detail-grid">
-                <div><p className="detail-label">Product Packed</p><p className="detail-value">{infoRun.readyProductType || '-'}{infoRun.packetSizeGrams ? ` (${infoRun.packetSizeGrams}g)` : ''}</p></div>
+                <div><p className="detail-label">Product Packed</p><p className="detail-value">{infoRun.readyProductType || '-'}{infoRun.packetSizeGrams && (infoRun.costingUnit || infoRun.stockId?.costingUnit) !== 'kg' ? ` (${infoRun.packetSizeGrams}g)` : ''}</p></div>
                 <div><p className="detail-label">Operator</p><p className="detail-value">{infoRun.operatorName || '-'}</p></div>
                 <div><p className="detail-label">Started</p><p className="detail-value">{fmtDateTime(infoRun.startTime)}</p></div>
                 <div><p className="detail-label">Finished</p><p className="detail-value">{fmtDateTime(infoRun.endTime)}</p><span className="cell-sub">ran for {fmtMs(runMs(infoRun, infoRun.endTime))}</span></div>
@@ -881,29 +1128,36 @@ const MachineTab = () => {
         </div>
 
         <div className="form-group">
-          <label className="form-label">Raw Material Batch<span className="req">*</span></label>
+          <label className="form-label">Raw Material Product<span className="req">*</span></label>
           <CustomDropdown
-            options={batchOptions}
-            value={stockId}
-            onChange={(opt) => handleBatchChange({ target: { value: opt.value } })}
-            placeholder={batchOptions.length === 0 ? 'No free raw material in godown' : 'Select batch from godown'}
-            disabled={batchOptions.length === 0}
+            options={rawProductOptions}
+            value={selectedProduct}
+            onChange={(opt) => handleRawProductChange(opt)}
+            placeholder={rawProductOptions.length === 0 ? 'No free raw material in godown' : 'Select product from godown'}
+            disabled={rawProductOptions.length === 0}
           />
         </div>
 
         <div className="form-group">
-          <label className="form-label">Raw Material to Load<span className="req">*</span></label>
+          <label className="form-label">
+            Raw Material to Load<span className="req">*</span>
+            <span className="unit-toggle">
+              {['KG', 'GM'].map(u => (
+                <button key={u} type="button" className={startRawUnit === u ? 'active' : ''} onClick={() => handleStartRawUnitChange(u)}>{u}</button>
+              ))}
+            </span>
+          </label>
           <div className="input-affix" style={startOver ? { borderColor: 'var(--color-danger)' } : undefined}>
             <input type="number" step="any" min="0" value={plannedRaw} onChange={e => setPlannedRaw(e.target.value)} required placeholder="0" />
-            <span className="affix">KG</span>
+            <span className="affix">{startRawUnit}</span>
           </div>
-          {startBatch && (
+          {currentRawProduct && (
             <p className={`form-hint ${startOver ? 'text-danger' : ''}`}>
               {startOver
-                ? `Only ${fmtNum(startFree)} KG is free in this batch.`
-                : Number(plannedRaw) > 0 && Number(plannedRaw) < startFree
-                  ? `Loading ${fmtNum(plannedRaw)} of ${fmtNum(startFree)} KG · ${fmtNum(startFree - Number(plannedRaw))} KG stays in godown`
-                  : `${fmtNum(startFree)} KG free in ${startBatch.batchId} (all of it)`}
+                ? `Only ${fmtNum(startFree)} KG (${fmtNum(startFree * 1000)} GM) is free for this product.`
+                : plannedRaw !== '' && plannedRawKg > 0 && plannedRawKg < startFree
+                  ? `Loading ${startRawUnit === 'GM' ? `${fmtNum(plannedRaw)} GM (${fmtNum(plannedRawKg)} KG)` : `${fmtNum(plannedRaw)} KG`} of ${fmtNum(startFree)} KG · ${fmtNum(startFree - plannedRawKg)} KG stays in godown`
+                  : `${fmtNum(startFree)} KG (${fmtNum(startFree * 1000)} GM) free in ${currentRawProduct.productName} (all of it)`}
             </p>
           )}
         </div>
@@ -914,7 +1168,7 @@ const MachineTab = () => {
             <span className="fw-600">Roll 1 is loaded automatically when the machine starts.</span>
             <span className="cell-sub">
               When it finishes, press <strong>Load Roll 2</strong> on the machine card.
-              {startRolls !== null && ` ${startRolls} roll${startRolls !== 1 ? 's' : ''} available for this batch.`}
+              {startRolls !== null && ` ${startRolls} roll${startRolls !== 1 ? 's' : ''} available for this product.`}
             </span>
           </div>
         </div>
@@ -924,7 +1178,7 @@ const MachineTab = () => {
       <Modal
         isOpen={showCompleteModal && !!selectedRun}
         title={selectedRun ? `Finish ${nameOf(selectedRun.machineNumber)}` : 'Finish'}
-        subtitle={selectedRun ? `${selectedRun.stockBatchId} · ${fmtNum(selectedRun.plannedRawQuantity)} KG loaded · ran ${fmtMs(runMs(selectedRun))}` : ''}
+        subtitle={selectedRun ? `${selectedRun.productName || selectedRun.readyProductType} · ${fmtNum(selectedRun.plannedRawQuantity)} KG loaded · ran ${fmtMs(runMs(selectedRun))}` : ''}
         size="md"
         onClose={() => setShowCompleteModal(false)}
         onSubmit={handleCompleteRun}
@@ -937,19 +1191,101 @@ const MachineTab = () => {
       >
         {selectedRun && (
           <>
-            <p className="fm-packing">
-              Packing <strong>{readyProductType || 'no product'}{readyProductType && packetSize ? ` · ${packetSize}g` : ''}</strong>
-            </p>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14, padding: '8px 12px', background: 'var(--color-bg-subtle, #f8fafc)', borderRadius: 8, border: '1px solid var(--color-border)' }}>
+              <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-text)' }}>
+                Packaging / Production Unit:
+              </span>
+              <div className="unit-toggle">
+                <button
+                  type="button"
+                  className={completionUnit === 'kg' ? 'active' : ''}
+                  onClick={() => handleCompletionUnitChange('kg')}
+                >
+                  KG (Bulk / Raw)
+                </button>
+                <button
+                  type="button"
+                  className={completionUnit === 'theli' ? 'active' : ''}
+                  onClick={() => handleCompletionUnitChange('theli')}
+                >
+                  Theli (Packeted)
+                </button>
+              </div>
+            </div>
+
+            <div className="form-group" style={{ marginBottom: 16 }}>
+              <label className="form-label">
+                {completionUnit === 'kg' ? 'Product to Complete' : 'Packet Size (Theli)'}
+                <span className="req">*</span>
+              </label>
+              {completionUnit === 'kg' ? (
+                <div style={{
+                  padding: '10px 14px',
+                  background: 'var(--color-bg-subtle, #f8fafc)',
+                  border: '1px solid var(--color-border)',
+                  borderRadius: '8px',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center'
+                }}>
+                  <span style={{ fontWeight: 600, color: 'var(--color-text)', fontSize: '14px' }}>
+                    {selectedRun.productName || 'Raw Material'}
+                  </span>
+                  <span className="badge badge-primary">KG (Bulk / Raw)</span>
+                </div>
+              ) : (
+                <>
+                  <div style={{
+                    marginBottom: 8,
+                    padding: '8px 12px',
+                    background: 'var(--color-bg-subtle, #f8fafc)',
+                    border: '1px solid var(--color-border)',
+                    borderRadius: '6px',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center'
+                  }}>
+                    <span style={{ fontWeight: 600, color: 'var(--color-text)', fontSize: '13px' }}>
+                      Product: {readyProductType || selectedRun.productName}
+                    </span>
+                    <span className="badge badge-secondary">Theli (Packeted)</span>
+                  </div>
+                  <CustomDropdown
+                    options={theliPacketOptions}
+                    value={`${readyProductType}___${packetSize}`}
+                    onChange={handleProductChange}
+                    placeholder={settingsProducts.length === 0 ? 'No packet sizes in settings' : 'Select Packet Size'}
+                    disabled={settingsProducts.length === 0}
+                  />
+                </>
+              )}
+              <p className="form-hint" style={{ marginTop: 4 }}>
+                {completionUnit === 'kg' ? (
+                  <>Product: <strong>{selectedRun.productName || 'Raw Material'}</strong> &bull; Unit: <strong>KG (Bulk / Loose)</strong></>
+                ) : (
+                  <>Product: <strong>{readyProductType || selectedRun.productName}</strong> &bull; Packet size: <strong>{packetSize}g</strong> ({Math.round(1000 / (Number(packetSize) || 200))} theli per KG)</>
+                )}
+              </p>
+            </div>
 
             <div className="form-group">
-              <label className="form-label">Ready Weight<span className="req">*</span></label>
+              <label className="form-label">
+                Ready Weight<span className="req">*</span>
+                <span className="unit-toggle">
+                  {['KG', 'GM'].map(u => (
+                    <button key={u} type="button" className={readyWeightUnit === u ? 'active' : ''} onClick={() => handleReadyWeightUnitChange(u)}>{u}</button>
+                  ))}
+                </span>
+              </label>
               <div className="input-affix fm-big" style={cReadyTooHigh ? { borderColor: 'var(--color-danger)' } : undefined}>
                 <input type="number" step="any" min="0" value={readyWeight} onChange={handleWeightChange} required placeholder="0" autoFocus />
-                <span className="affix">KG</span>
+                <span className="affix">{readyWeightUnit}</span>
               </div>
               {cReadyTooHigh
-                ? <p className="form-hint text-danger">More than the {fmtNum(cRaw)} KG used. Please check.</p>
-                : <p className="form-hint">Weight of all packed theli</p>}
+                ? <p className="form-hint text-danger">More than the {fmtNum(cRaw)} KG ({fmtNum(cRaw * 1000)} GM) used. Please check.</p>
+                : readyWeight !== '' && readyWeightUnit === 'GM'
+                  ? <p className="form-hint">= {fmtNum(cReady)} KG · Total weight of packed product</p>
+                  : <p className="form-hint">Total weight of packed product</p>}
             </div>
 
             <div className="form-group">
@@ -965,9 +1301,20 @@ const MachineTab = () => {
             {readyWeight !== '' && !cReadyTooHigh && (
               <div className="fm-result">
                 <div>
-                  <p className="detail-label">Packets</p>
-                  <p className="fm-result-num">{fmtNum(actualPackets)}</p>
+                  <p className="detail-label">Ready Weight</p>
+                  <p className="fm-result-num">{fmtNum(cReady)} <span style={{ fontSize: 13, fontWeight: 500 }}>KG</span></p>
                 </div>
+                {completionUnit === 'theli' ? (
+                  <div>
+                    <p className="detail-label">Total Packets ({packetSize}g)</p>
+                    <p className="fm-result-num">{fmtNum(actualPackets)} <span style={{ fontSize: 13, fontWeight: 500 }}>pkts (theli)</span></p>
+                  </div>
+                ) : (
+                  <div>
+                    <p className="detail-label">Raw Consumed</p>
+                    <p className="fm-result-num">{fmtNum(cRaw)} <span style={{ fontSize: 13, fontWeight: 500 }}>KG</span></p>
+                  </div>
+                )}
                 <div>
                   <p className="detail-label">Yield</p>
                   <p className="fm-result-num">{cYield}%</p>
@@ -992,35 +1339,113 @@ const MachineTab = () => {
               </div>
             )}
 
+            <div className="form-group" style={{ marginTop: 14, padding: '12px 14px', background: 'var(--color-surface-muted, #f8fafc)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, flexWrap: 'wrap', gap: 6 }}>
+                <label className="form-label" style={{ fontWeight: 600, margin: 0, fontSize: 13 }}>
+                  Ready Stock Costing
+                </label>
+                <span className="cell-sub" style={{ fontSize: 11 }}>
+                  {finishCostOptions.length > 1 ? 'Multiple purchase rates detected' : 'Applied to ready stock'}
+                </span>
+              </div>
+
+              {finishCostOptions.length > 1 && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+                  <button
+                    type="button"
+                    className={`btn-sm ${finishSelectedCostType === 'weighted' ? 'btn-primary' : 'btn-secondary'}`}
+                    onClick={() => {
+                      setFinishSelectedCostType('weighted');
+                      const allocs = selectedRun.batchAllocations || [];
+                      const totalQ = allocs.reduce((a, b) => a + (Number(b.quantity) || 0), 0);
+                      const avgRaw = totalQ > 0 ? (allocs.reduce((a, b) => a + (Number(b.quantity) || 0) * (Number(b.purchaseRate) || 0), 0) / totalQ) : 45;
+                      setFinishSelectedCostPerKg(String(Number((avgRaw + 10).toFixed(2))));
+                    }}
+                    style={{ fontSize: 12, padding: '4px 10px' }}
+                  >
+                    Weighted Avg: ₹{(() => {
+                      const allocs = selectedRun.batchAllocations || [];
+                      const totalQ = allocs.reduce((a, b) => a + (Number(b.quantity) || 0), 0);
+                      const avgRaw = totalQ > 0 ? (allocs.reduce((a, b) => a + (Number(b.quantity) || 0) * (Number(b.purchaseRate) || 0), 0) / totalQ) : 45;
+                      return Number((avgRaw + 10).toFixed(2));
+                    })()}/KG
+                  </button>
+                  {finishCostOptions.map(opt => (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      className={`btn-sm ${finishSelectedCostType === opt.key ? 'btn-primary' : 'btn-secondary'}`}
+                      onClick={() => {
+                        setFinishSelectedCostType(opt.key);
+                        setFinishSelectedCostPerKg(String(opt.rate));
+                      }}
+                      style={{ fontSize: 12, padding: '4px 10px' }}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    className={`btn-sm ${finishSelectedCostType === 'custom' ? 'btn-primary' : 'btn-secondary'}`}
+                    onClick={() => setFinishSelectedCostType('custom')}
+                    style={{ fontSize: 12, padding: '4px 10px' }}
+                  >
+                    Custom
+                  </button>
+                </div>
+              )}
+
+              <div className="input-affix">
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={finishSelectedCostPerKg}
+                  onChange={e => {
+                    setFinishSelectedCostPerKg(e.target.value);
+                    setFinishSelectedCostType('custom');
+                  }}
+                  placeholder="Cost per KG"
+                  required
+                />
+                <span className="affix">₹ / KG</span>
+              </div>
+              <p className="form-hint" style={{ marginTop: 4, marginBottom: 0 }}>
+                Cost applied to this ready stock batch: <strong>₹{fmtNum(finishSelectedCostPerKg)} / KG</strong>
+              </p>
+            </div>
+
             <button type="button" className="fm-more" onClick={() => setFinishEdit(v => !v)}>
-              {finishEdit ? 'Hide' : 'Change product, raw used or packets'}
+              {finishEdit ? 'Hide manual adjustments' : (completionUnit === 'kg' ? 'Override Raw Used' : 'Override Raw Used or Packet count')}
             </button>
             {finishEdit && (
-              <div className="form-grid fm-more-body">
-                <div className="form-group">
-                  <label className="form-label">Product</label>
-                  <CustomDropdown
-                    options={productOptions}
-                    value={readyProductType}
-                    onChange={(opt) => handleProductChange({ target: { value: opt.value } })}
-                    placeholder={settingsProducts.length === 0 ? 'No products in settings' : 'Select Product'}
-                    disabled={settingsProducts.length === 0}
-                  />
-                </div>
-                <div className="form-group">
-                  <label className="form-label">Raw Used</label>
+              <div className="form-grid fm-more-body" style={completionUnit === 'kg' ? { display: 'block' } : undefined}>
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label className="form-label">
+                    Raw Used
+                    <span className="unit-toggle">
+                      {['KG', 'GM'].map(u => (
+                        <button key={u} type="button" className={actualRawUnit === u ? 'active' : ''} onClick={() => handleActualRawUnitChange(u)}>{u}</button>
+                      ))}
+                    </span>
+                  </label>
                   <div className="input-affix">
                     <input type="number" step="any" min="0" value={actualRaw} onChange={e => setActualRaw(e.target.value)} required />
-                    <span className="affix">KG</span>
+                    <span className="affix">{actualRawUnit}</span>
                   </div>
+                  {actualRaw !== '' && actualRawUnit === 'GM' && (
+                    <p className="form-hint">= {fmtNum(cRaw)} KG</p>
+                  )}
                 </div>
-                <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label className="form-label">Packets</label>
-                  <div className="input-affix">
-                    <input type="number" min="0" value={actualPackets} onChange={e => setActualPackets(e.target.value)} required placeholder="Auto" />
-                    <span className="affix">pkts</span>
+                {completionUnit === 'theli' && (
+                  <div className="form-group" style={{ marginBottom: 0 }}>
+                    <label className="form-label">Packet Count (Theli)</label>
+                    <div className="input-affix">
+                      <input type="number" min="0" value={actualPackets} onChange={e => setActualPackets(e.target.value)} required placeholder="Auto" />
+                      <span className="affix">pkts</span>
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
             )}
           </>
@@ -1043,26 +1468,55 @@ const MachineTab = () => {
         }
       >
         <div className="form-group">
-          <label className="form-label">Raw Material Used<span className="req">*</span></label>
+          <label className="form-label">
+            Raw Material Used<span className="req">*</span>
+            <span className="unit-toggle">
+              {['KG', 'GM'].map(u => (
+                <button key={u} type="button" className={editRawUnit === u ? 'active' : ''} onClick={() => handleEditRawUnitChange(u)}>{u}</button>
+              ))}
+            </span>
+          </label>
           <div className="input-affix">
             <input type="number" step="any" min="0" value={editActualRaw} onChange={e => setEditActualRaw(e.target.value)} required />
-            <span className="affix">KG</span>
+            <span className="affix">{editRawUnit}</span>
           </div>
+          {editActualRaw !== '' && editRawUnit === 'GM' && (
+            <p className="form-hint">= {fmtNum(Number(editActualRaw) / 1000)} KG</p>
+          )}
         </div>
         <div className="form-group">
-          <label className="form-label">Ready Weight</label>
+          <label className="form-label">
+            Ready Weight
+            <span className="unit-toggle">
+              {['KG', 'GM'].map(u => (
+                <button key={u} type="button" className={editWeightUnit === u ? 'active' : ''} onClick={() => handleEditWeightUnitChange(u)}>{u}</button>
+              ))}
+            </span>
+          </label>
           <div className="input-affix">
             <input type="number" step="any" min="0" value={editReadyWeight} onChange={e => setEditReadyWeight(e.target.value)} />
-            <span className="affix">KG</span>
+            <span className="affix">{editWeightUnit}</span>
           </div>
+          {editReadyWeight !== '' && editWeightUnit === 'GM' && (
+            <p className="form-hint">= {fmtNum(Number(editReadyWeight) / 1000)} KG</p>
+          )}
         </div>
-        <div className="form-group" style={{ marginBottom: 0 }}>
-          <label className="form-label">Packets</label>
+        <div className="form-group">
+          <label className="form-label">Rolls Used</label>
           <div className="input-affix">
-            <input type="number" min="0" value={editPackets} onChange={e => setEditPackets(e.target.value)} />
-            <span className="affix">pkts</span>
+            <input type="number" min="0" value={editRolls} onChange={e => setEditRolls(e.target.value)} />
+            <span className="affix">rolls</span>
           </div>
         </div>
+        {editRun?.costingUnit !== 'kg' && (
+          <div className="form-group" style={{ marginBottom: 0 }}>
+            <label className="form-label">Theli Count</label>
+            <div className="input-affix">
+              <input type="number" min="0" value={editPackets} onChange={e => setEditPackets(e.target.value)} />
+              <span className="affix">theli</span>
+            </div>
+          </div>
+        )}
       </Modal>
       {/* Pause */}
       <Modal

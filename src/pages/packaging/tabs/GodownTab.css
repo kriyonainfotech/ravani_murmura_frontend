@@ -280,3 +280,63 @@
 .gd-rolls.none svg {
   color: var(--color-text-muted);
 }
+
+/* View toggle (Product View vs Batch View) */
+.gd-view-toggle {
+  display: inline-flex;
+  background: var(--color-surface-muted, #f1f5f9);
+  padding: 3px;
+  border-radius: var(--radius-md, 8px);
+  gap: 3px;
+  border: 1px solid var(--color-border);
+}
+
+.gd-view-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 500;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.gd-view-btn:hover {
+  color: var(--color-text);
+}
+
+.gd-view-btn.active {
+  background: #fff;
+  color: var(--color-primary);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+/* Product row styling */
+.gd-product-row {
+  transition: background 0.15s ease;
+}
+
+.gd-product-row:hover {
+  background: var(--color-surface-hover, #f8fafc);
+}
+
+.gd-product-row.expanded {
+  background: var(--color-surface-muted, #f8fafc);
+}
+
+/* Breakdown drawer */
+.gd-breakdown-row > td {
+  padding: 0 0 16px 0 !important;
+  background: var(--color-surface-muted, #f8fafc);
+  border-bottom: 2px solid var(--color-border) !important;
+}
+
+.gd-breakdown-card {
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}

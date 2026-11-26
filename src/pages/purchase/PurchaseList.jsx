@@ -11,6 +11,8 @@ import EditPurchaseModal from '../../components/purchase/EditPurchaseModal';
 import { PayPurchaseModal } from '../../components/purchase/PurchasePaymentFields';
 import { LossSummary } from '../../components/common/LossSplit';
 import { generatePurchaseBill, generatePurchaseReport } from '../../utils/pdfGenerator';
+import CostingUnitSelector from '../../components/common/CostingUnitSelector';
+import { useCostingUnit, COSTING_UNITS } from '../../context/CostingUnitContext';
 import './PurchaseList.css';
 import { isSuperAdmin } from '../../utils/sessionGuard';
 
@@ -32,6 +34,9 @@ const PurchaseList = () => {
   const [statusFilter, setStatusFilter] = useState('All');
   const [payItem, setPayItem] = useState(null);
   const [statusItem, setStatusItem] = useState(null);
+  const [purchaseViewUnit, setPurchaseViewUnit] = useState('theli');
+
+  const { costingUnit, convertCost, formatCost, getUnitLabel, getUnitName } = useCostingUnit();
 
   const filterModeOptions = [
     { label: 'All Dates', value: 'All Dates' },
@@ -64,6 +69,8 @@ const PurchaseList = () => {
         const formattedData = data.map(item => ({
           ...item,
           id: item.purchaseId || item._id,
+          billNumber: item.billNumber || '',
+          partyMobileNumber: item.partyMobileNumber || '',
           date: new Date(item.purchaseDate).toISOString().split('T')[0],
           total: item.totalPrice,
           dbId: item._id
@@ -94,7 +101,7 @@ const PurchaseList = () => {
     }
   };
 
-  const handleCompleteConfirm = async (item, receivedQty, loss, payment) => {
+  const handleCompleteConfirm = async (item, receivedQty, loss, payment, extra = {}) => {
     const user = JSON.parse(localStorage.getItem('user') || '{}');
     try {
       const response = await fetch(`${import.meta.env.VITE_API_URL}/purchases/${item.dbId}/status`, {
@@ -102,7 +109,15 @@ const PurchaseList = () => {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ status: 'Completed', receivedQty, loss, payment, paidBy: user.name || user.email || '' })
+        body: JSON.stringify({
+          status: 'Completed',
+          receivedQty,
+          loss,
+          payment,
+          billNumber: extra.billNumber,
+          partyMobileNumber: extra.partyMobileNumber,
+          paidBy: user.name || user.email || ''
+        })
       });
       if (response.ok) {
         await fetchPurchases();
@@ -117,8 +132,12 @@ const PurchaseList = () => {
   };
 
   const filteredData = purchasesData.filter(item => {
-    const matchesSearch = item.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                          item.item.toLowerCase().includes(searchTerm.toLowerCase());
+    const q = searchTerm.toLowerCase();
+    const matchesSearch = (item.id && item.id.toLowerCase().includes(q)) ||
+                          (item.billNumber && item.billNumber.toLowerCase().includes(q)) ||
+                          (item.partyMobileNumber && item.partyMobileNumber.includes(q)) ||
+                          (item.supplier && item.supplier.toLowerCase().includes(q)) ||
+                          (item.item && item.item.toLowerCase().includes(q));
     // Date matching based on filter mode
     let matchesDate = true;
     const itemDate = new Date(item.date);
@@ -354,6 +373,11 @@ const PurchaseList = () => {
               <tr key={row.id}>
                 <td data-label="Purchase ID" className="cell-primary">
                   {row.id}
+                  {row.billNumber && (
+                    <span className="cell-sub" style={{ fontWeight: 500, color: 'var(--color-primary, #e11d48)' }}>
+                      Bill: {row.billNumber}
+                    </span>
+                  )}
                   <span className="cell-sub desktop-only" style={{ fontWeight: 400 }}>{row.date}</span>
                 </td>
                 <td data-label="Date" className="col-merged">{row.date}</td>
@@ -366,7 +390,14 @@ const PurchaseList = () => {
                     </div>
                   </div>
                 </td>
-                <td data-label="Item">{row.item}</td>
+                <td data-label="Item">
+                  {row.item}
+                  {row.costingUnit && (
+                    <span className="badge badge-neutral" style={{ marginLeft: 6, fontSize: '10px', textTransform: 'capitalize' }}>
+                      {row.costingUnit}
+                    </span>
+                  )}
+                </td>
                 <td data-label="Qty (KG)">
                   {(() => {
                     const ordered = Number(row.quantity) || 0;
@@ -418,7 +449,7 @@ const PurchaseList = () => {
                     <button className="icon-btn download" onClick={() => generatePurchaseBill(row)} title="Download PDF">
                       <Download size={16} />
                     </button>
-                    <button className="icon-btn view" onClick={() => setViewItem(row)} title="View Details">
+                    <button className="icon-btn view" onClick={() => { setViewItem(row); setPurchaseViewUnit(row.costingUnit || 'theli'); }} title="View Details">
                       <Eye size={16} />
                     </button>
                     {isSuperAdmin() && (
@@ -464,6 +495,8 @@ const PurchaseList = () => {
           const formattedItem = {
             ...updatedItem,
             id: updatedItem.purchaseId || updatedItem._id,
+            billNumber: updatedItem.billNumber || '',
+            partyMobileNumber: updatedItem.partyMobileNumber || '',
             date: new Date(updatedItem.purchaseDate).toISOString().split('T')[0],
             total: updatedItem.totalPrice,
             dbId: updatedItem._id
@@ -485,7 +518,7 @@ const PurchaseList = () => {
       {/* Status details: delivery and payment, with the next action */}
       <Modal
         isOpen={!!statusItem}
-        title={statusItem ? `${statusItem.id} · ${statusItem.supplier}` : ''}
+        title={statusItem ? `${statusItem.id}${statusItem.billNumber ? ` (Bill: ${statusItem.billNumber})` : ''} · ${statusItem.supplier}` : ''}
         subtitle={statusItem ? `${statusItem.item} · ${fmtDay(statusItem.purchaseDate)}` : ''}
         size="sm"
         onClose={() => setStatusItem(null)}
@@ -571,6 +604,14 @@ const PurchaseList = () => {
             <h3 className="detail-section-title">Purchase Details</h3>
             <div className="detail-grid">
               <div>
+                <p className="detail-label">Purchase ID</p>
+                <p className="detail-value">{viewItem.id}</p>
+              </div>
+              <div>
+                <p className="detail-label">Purchase Bill Number</p>
+                <p className="detail-value fw-600">{viewItem.billNumber || '—'}</p>
+              </div>
+              <div>
                 <p className="detail-label">Date</p>
                 <p className="detail-value">{viewItem.date}</p>
               </div>
@@ -581,7 +622,10 @@ const PurchaseList = () => {
               <div>
                 <p className="detail-label">Supplier / Party</p>
                 <p className="detail-value">{viewItem.supplier}</p>
-                {viewItem.partyMobileNumber && <span className="cell-sub">+91 {viewItem.partyMobileNumber}</span>}
+              </div>
+              <div>
+                <p className="detail-label">Party Number</p>
+                <p className="detail-value">{viewItem.partyMobileNumber ? `+91 ${viewItem.partyMobileNumber}` : '—'}</p>
               </div>
               <div>
                 <p className="detail-label">Item</p>
@@ -660,28 +704,76 @@ const PurchaseList = () => {
               );
             })()}
 
-            <h3 className="detail-section-title">Costing Details</h3>
-            <div className="detail-grid">
-              <div>
-                <p className="detail-label">Packaging Cost</p>
-                <p className="detail-value">₹{viewItem.packagingCost || 0} / theli</p>
-              </div>
-              <div>
-                <p className="detail-label">Transport Cost</p>
-                <p className="detail-value">₹{viewItem.transportCost || 0} / theli</p>
-              </div>
-              <div>
-                <p className="detail-label">Other Cost</p>
-                <p className="detail-value">₹{viewItem.otherCost || 0} / theli</p>
-              </div>
-              <div>
-                <p className="detail-label">Total Extra Cost</p>
-                <p className="detail-value fw-600 text-success">₹{(Number(viewItem.packagingCost) || 0) + (Number(viewItem.transportCost) || 0) + (Number(viewItem.otherCost) || 0)} / theli</p>
-                <span className="cell-sub">added on top of raw cost of each theli</span>
-              </div>
-            </div>
+            {(() => {
+              const baseUnit = viewItem.costingUnit || 'theli';
+              const pVal = Number(viewItem.packagingCost) || 0;
+              const tVal = Number(viewItem.transportCost) || 0;
+              const oVal = Number(viewItem.otherCost) || 0;
 
-            <h3 className="detail-section-title">Delivery Details</h3>
+              // Normalize entered values to per-theli for a 200g standard pkt
+              let pTheli = pVal;
+              let tTheli = tVal;
+              let oTheli = oVal;
+              if (baseUnit === 'kg') {
+                pTheli = pVal / 5;
+                tTheli = tVal / 5;
+                oTheli = oVal / 5;
+              } else if (baseUnit === 'gram') {
+                pTheli = pVal * 200;
+                tTheli = tVal * 200;
+                oTheli = oVal * 200;
+              }
+
+              const pCost = convertCost(pTheli, 200, purchaseViewUnit);
+              const tCost = convertCost(tTheli, 200, purchaseViewUnit);
+              const oCost = convertCost(oTheli, 200, purchaseViewUnit);
+              const eCost = convertCost(pTheli + tTheli + oTheli, 200, purchaseViewUnit);
+              const uLabel = getUnitLabel(purchaseViewUnit);
+
+              return (
+                <>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 12, flexWrap: 'wrap', gap: 8 }}>
+                    <h3 className="detail-section-title" style={{ margin: 0 }}>
+                      Costing Details ({getUnitName(purchaseViewUnit)})
+                      <span className="badge badge-neutral" style={{ marginLeft: 8, fontSize: '11px', textTransform: 'capitalize' }}>
+                        Saved as: {baseUnit}
+                      </span>
+                    </h3>
+                    <CostingUnitSelector size="sm" customUnit={purchaseViewUnit} onChange={setPurchaseViewUnit} showLabel={false} />
+                  </div>
+                  <div className="detail-grid" style={{ marginTop: 10 }}>
+                    <div>
+                      <p className="detail-label">Packaging Cost</p>
+                      <p className="detail-value">₹{formatCost(pCost, purchaseViewUnit)} {uLabel}</p>
+                      {purchaseViewUnit !== baseUnit && (
+                        <span className="cell-sub">entered ₹{pVal} {baseUnit === 'kg' ? '/ KG' : baseUnit === 'gram' ? '/ g' : '/ theli'}</span>
+                      )}
+                    </div>
+                    <div>
+                      <p className="detail-label">Transport Cost</p>
+                      <p className="detail-value">₹{formatCost(tCost, purchaseViewUnit)} {uLabel}</p>
+                      {purchaseViewUnit !== baseUnit && (
+                        <span className="cell-sub">entered ₹{tVal} {baseUnit === 'kg' ? '/ KG' : baseUnit === 'gram' ? '/ g' : '/ theli'}</span>
+                      )}
+                    </div>
+                    <div>
+                      <p className="detail-label">Other Cost</p>
+                      <p className="detail-value">₹{formatCost(oCost, purchaseViewUnit)} {uLabel}</p>
+                      {purchaseViewUnit !== baseUnit && (
+                        <span className="cell-sub">entered ₹{oVal} {baseUnit === 'kg' ? '/ KG' : baseUnit === 'gram' ? '/ g' : '/ theli'}</span>
+                      )}
+                    </div>
+                    <div>
+                      <p className="detail-label">Total Extra Cost</p>
+                      <p className="detail-value fw-600 text-success">₹{formatCost(eCost, purchaseViewUnit)} {uLabel}</p>
+                      <span className="cell-sub">added on top of raw cost of each {getUnitName(purchaseViewUnit)}</span>
+                    </div>
+                  </div>
+                </>
+              );
+            })()}
+
+            <h3 className="detail-section-title">Delivery &amp; Transport Details</h3>
             <div className="detail-grid">
               <div>
                 <p className="detail-label">Tempo Driver Name</p>
@@ -692,6 +784,27 @@ const PurchaseList = () => {
                 <p className="detail-label">Tempo Number Plate</p>
                 <p className="detail-value">{viewItem.tempoNumber || '-'}</p>
               </div>
+              {viewItem.driverRatePerKg > 0 && (
+                <div>
+                  <p className="detail-label">Driver Rate (Per KG)</p>
+                  <p className="detail-value">
+                    {viewItem.driverRateUnit === 'paise'
+                      ? `${viewItem.driverRatePerKg} paise / KG`
+                      : `₹${viewItem.driverRatePerKg} / KG`}
+                  </p>
+                </div>
+              )}
+              {viewItem.driverFreightTotal > 0 && (
+                <div>
+                  <p className="detail-label">Total Driver Freight</p>
+                  <p className="detail-value text-success fw-600">₹{money(viewItem.driverFreightTotal)}</p>
+                  {viewItem.driverAdvance > 0 && (
+                    <span className="cell-sub">
+                      Advance: ₹{money(viewItem.driverAdvance)} · Due: ₹{money(viewItem.driverFreightTotal - viewItem.driverAdvance)}
+                    </span>
+                  )}
+                </div>
+              )}
               <div>
                 <p className="detail-label">From Address</p>
                 <p className="detail-value">{viewItem.fromAddress || '-'}</p>

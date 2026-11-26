@@ -5,7 +5,7 @@ import { NavLink } from 'react-router-dom';
 const StockSwitch = () => (
   <div className="tabs">
     <NavLink to="/packaging/godown" className={({ isActive }) => `tab ${isActive ? 'active' : ''}`}>Raw Material</NavLink>
-    <NavLink to="/packaging/ready" className={({ isActive }) => `tab ${isActive ? 'active' : ''}`}>Ready Packets</NavLink>
+    <NavLink to="/packaging/ready" className={({ isActive }) => `tab ${isActive ? 'active' : ''}`}>Ready Stock</NavLink>
   </div>
 );
 

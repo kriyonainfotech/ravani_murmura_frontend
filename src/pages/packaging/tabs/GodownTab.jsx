@@ -1,6 +1,9 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import axios from 'axios';
-import { Trash2, Edit, History, Warehouse, Settings2, Disc3, Flame, Package, Check, CheckCircle2 } from 'lucide-react';
+import { 
+  Trash2, Edit, History, Warehouse, Settings2, Disc3, Flame, Package, Check, CheckCircle2,
+  ChevronDown, ChevronUp
+} from 'lucide-react';
 import Modal from '../../../components/common/Modal';
 import PageHeader from '../../../components/common/PageHeader';
 import StockSwitch from './StockSwitch';
@@ -55,11 +58,52 @@ const SplitBar = ({ parts, total, height }) => (
   </div>
 );
 
+// Group stock items by product name
+const groupStockByProduct = (stockList = []) => {
+  const map = new Map();
+  for (const s of stockList) {
+    const name = (s.productName || 'Unnamed Product').trim();
+    const key = name.toLowerCase();
+    if (!map.has(key)) {
+      map.set(key, {
+        productName: name,
+        batches: [],
+      });
+    }
+    map.get(key).batches.push(s);
+  }
+
+  return Array.from(map.values()).map(group => {
+    const batchBreakdowns = group.batches.map(s => ({ s, b: breakdown(s) }));
+    const totals = batchBreakdowns.reduce((acc, { b }) => ({
+      free: acc.free + b.free,
+      reserved: acc.reserved + b.reserved,
+      used: acc.used + b.used,
+      inGodown: acc.inGodown + b.inGodown,
+      original: acc.original + b.original,
+      rolls: acc.rolls + b.rolls,
+      rollsUsed: acc.rollsUsed + b.rollsUsed,
+      rollsOriginal: acc.rollsOriginal + b.rollsOriginal,
+    }), { free: 0, reserved: 0, used: 0, inGodown: 0, original: 0, rolls: 0, rollsUsed: 0, rollsOriginal: 0 });
+
+    const batchIds = group.batches.map(b => b.batchId).filter(Boolean);
+
+    return {
+      productName: group.productName,
+      batches: group.batches,
+      batchBreakdowns,
+      batchIds,
+      b: totals,
+    };
+  });
+};
+
 const GodownTab = () => {
   // Only the admin corrects or deletes stock; packaging staff just view it
   const canEdit = JSON.parse(localStorage.getItem('user') || '{}').role !== 'packaging';
   const [lists, setLists] = useState({ current: [], history: [] });
   const [viewMode, setMode] = useState('current');
+  const [expandedProducts, setExpandedProducts] = useState({});
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [showHistoryModal, setShowHistoryModal] = useState(false);
@@ -68,6 +112,14 @@ const GodownTab = () => {
   const [historyLoading, setHistoryLoading] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [editData, setEditData] = useState({ packagingGodownQuantity: '', packagingRollQuantity: '' });
+  const [editRawUnit, setEditRawUnit] = useState('KG');
+
+  const toggleExpand = (productName) => {
+    setExpandedProducts(prev => ({
+      ...prev,
+      [productName]: !prev[productName]
+    }));
+  };
 
   const handleEditClick = (s) => {
     setSelectedStock(s);
@@ -75,19 +127,33 @@ const GodownTab = () => {
       packagingGodownQuantity: s.packagingGodownQuantity,
       packagingRollQuantity: s.packagingRollQuantity
     });
+    setEditRawUnit('KG');
     setShowEditModal(true);
+  };
+
+  const handleEditRawUnitChange = (unit) => {
+    if (unit === editRawUnit) return;
+    setEditRawUnit(unit);
+    if (editData.packagingGodownQuantity !== '') {
+      const num = Number(editData.packagingGodownQuantity);
+      if (!isNaN(num)) {
+        const converted = unit === 'GM' ? Number((num * 1000).toFixed(4)) : Number((num / 1000).toFixed(4));
+        setEditData(prev => ({ ...prev, packagingGodownQuantity: String(converted) }));
+      }
+    }
   };
 
   const handleEditSubmit = async (e) => {
     e.preventDefault();
     const reserved = Number(selectedStock?.packagingGodownReservedQuantity) || 0;
-    if (Number(editData.packagingGodownQuantity) < reserved) {
+    const rawKg = editRawUnit === 'GM' ? Number(editData.packagingGodownQuantity) / 1000 : Number(editData.packagingGodownQuantity);
+    if (rawKg < reserved) {
       alert(`${reserved} KG of this batch is loaded on a machine. Raw material cannot be less than that.`);
       return;
     }
     try {
       await axios.put(`${import.meta.env.VITE_API_URL}/stocks/${selectedStock._id}`, {
-        packagingGodownQuantity: Number(editData.packagingGodownQuantity),
+        packagingGodownQuantity: rawKg,
         packagingRollQuantity: Number(editData.packagingRollQuantity)
       });
       setShowEditModal(false);
@@ -118,11 +184,35 @@ const GodownTab = () => {
     setHistoryLoading(false);
   };
 
+  const fetchProductHistory = async (productName) => {
+    setHistoryLoading(true);
+    try {
+      const res = await axios.get(`${import.meta.env.VITE_API_URL}/machine/history/product/${encodeURIComponent(productName)}`);
+      setHistoryRuns(res.data);
+    } catch (err) {
+      console.error(err);
+    }
+    setHistoryLoading(false);
+  };
+
   const handleOpenHistory = (stk) => {
     setSelectedStock(stk);
     setShowHistoryModal(true);
     setHistoryRuns([]); // clear prev
     fetchHistory(stk._id);
+  };
+
+  const handleOpenProductHistory = (productGroup) => {
+    setSelectedStock({
+      isProduct: true,
+      productName: productGroup.productName,
+      batchId: productGroup.batchIds.join(', '),
+      batches: productGroup.batches,
+      b: productGroup.b,
+    });
+    setShowHistoryModal(true);
+    setHistoryRuns([]);
+    fetchProductHistory(productGroup.productName);
   };
 
   // Both lists are loaded so the summary cards always describe the whole godown
@@ -145,12 +235,21 @@ const GodownTab = () => {
 
   const stock = viewMode === 'current' ? lists.current : lists.history;
 
-  const rows = useMemo(() => stock
-    .filter(s => {
-      const term = searchTerm.toLowerCase();
-      return !term || (s.productName || '').toLowerCase().includes(term) || (s.batchId || '').toLowerCase().includes(term);
-    })
-    .map(s => ({ s, b: breakdown(s) })), [stock, searchTerm]);
+  // Grouped products
+  const currentProducts = useMemo(() => groupStockByProduct(lists.current), [lists.current]);
+  const historyProducts = useMemo(() => groupStockByProduct(lists.history), [lists.history]);
+  const productGroups = viewMode === 'current' ? currentProducts : historyProducts;
+
+  const filteredProducts = useMemo(() => {
+    const term = searchTerm.toLowerCase();
+    if (!term) return productGroups;
+    return productGroups.filter(g =>
+      g.productName.toLowerCase().includes(term) ||
+      g.batchIds.some(id => (id || '').toLowerCase().includes(term))
+    );
+  }, [productGroups, searchTerm]);
+
+  const itemsToDisplay = filteredProducts;
 
   const totals = useMemo(() => [...lists.current, ...lists.history].map(breakdown).reduce((a, b) => ({
     free: a.free + b.free,
@@ -165,7 +264,7 @@ const GodownTab = () => {
   const columnCount = 5;
 
   // History modal numbers
-  const hb = selectedStock ? breakdown(selectedStock) : null;
+  const hb = selectedStock ? (selectedStock.isProduct ? selectedStock.b : breakdown(selectedStock)) : null;
   const historyTotals = historyRuns.reduce((a, r) => ({
     raw: a.raw + (Number(r.actualRawConsumed) || 0),
     rolls: a.rolls + (Number(r.actualRollsConsumed) || 0),
@@ -173,12 +272,12 @@ const GodownTab = () => {
   }), { raw: 0, rolls: 0, ready: 0 });
 
   // Edit modal numbers
-  const eRaw = Number(editData.packagingGodownQuantity) || 0;
+  const eRaw = editData.packagingGodownQuantity !== '' ? (editRawUnit === 'GM' ? Number(editData.packagingGodownQuantity) / 1000 : Number(editData.packagingGodownQuantity)) : 0;
   const eReserved = Number(selectedStock?.packagingGodownReservedQuantity) || 0;
   const eInvalid = showEditModal && eRaw < eReserved;
 
   // Pagination (10 rows per page; back to page 1 when filters change)
-  const rowPager = usePagination(rows, 10, `${searchTerm}|${viewMode}`);
+  const rowPager = usePagination(itemsToDisplay, 10, `${searchTerm}|${viewMode}`);
 
   return (
     <main className="page">
@@ -212,8 +311,8 @@ const GodownTab = () => {
         </div>
       </div>
 
-      <div className="filter-bar">
-        <div className="filter-grow">
+      <div className="filter-bar" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+        <div className="filter-grow" style={{ minWidth: 240, width: '100%' }}>
           <input
             type="text"
             className="search-input"
@@ -227,10 +326,12 @@ const GodownTab = () => {
       <div className="gd-toolbar">
         <div className="tabs" style={{ marginBottom: 0, borderBottom: 'none' }}>
           <button type="button" className={`tab ${isCurrent ? 'active' : ''}`} onClick={() => setMode('current')}>
-            Current Stock <span className="tab-count">{lists.current.length}</span>
+            Current Stock{' '}
+            <span className="tab-count">{currentProducts.length}</span>
           </button>
           <button type="button" className={`tab ${!isCurrent ? 'active' : ''}`} onClick={() => setMode('history')}>
-            Finished Batches <span className="tab-count">{lists.history.length}</span>
+            Finished Stock{' '}
+            <span className="tab-count">{historyProducts.length}</span>
           </button>
         </div>
         {isCurrent && (
@@ -242,12 +343,11 @@ const GodownTab = () => {
         )}
       </div>
 
-
       <div className="table-card">
         <table className="data-table">
           <thead>
             <tr>
-              <th>Batch</th>
+              <th>Product</th>
               <th>{isCurrent ? 'Raw Material' : 'Raw Material Used'}</th>
               <th>Packaging Rolls</th>
               <th>Status</th>
@@ -257,95 +357,175 @@ const GodownTab = () => {
           <tbody>
             {loading ? (
               <tr><td colSpan={columnCount} className="cell-empty">Loading...</td></tr>
-            ) : rows.length === 0 ? (
+            ) : itemsToDisplay.length === 0 ? (
               <tr>
                 <td colSpan={columnCount} className="cell-empty">
                   {stock.length > 0
-                    ? 'No batches match your search.'
+                    ? 'No items match your search.'
                     : isCurrent
                       ? 'Godown is empty. Stock appears here after you receive a packaging request.'
-                      : 'No finished batches yet. A batch moves here once all its raw material is used on machines.'}
+                      : 'No finished stock yet. Items move here once all raw material is used on machines.'}
                 </td>
               </tr>
-            ) : rowPager.pageItems.map(({ s, b }) => {
-              const st = statusOf(b);
-              return (
-                <tr key={s._id}>
-                  <td data-label="Batch" className="cell-primary gd-batch-cell">
-                    <div className="gd-batch">
-                      <span className="gd-batch-icon"><Package size={16} /></span>
-                      <div>
-                        <span className="gd-batch-name">{s.productName}</span>
-                        <span className="cell-sub" style={{ fontWeight: 400 }}>{s.batchId}</span>
-                      </div>
-                    </div>
-                  </td>
-                  <td data-label={isCurrent ? 'Raw Material' : 'Raw Material Used'} className="cell-full">
-                    {b.inGodown > 0 ? (
-                      <div className="gd-cell">
-                        <div className="gd-cell-top">
-                          <span><strong>{fmtNum(b.free)} KG</strong> free</span>
-                          <span className="text-muted">of {fmtNum(b.original)} KG</span>
+            ) : (
+              rowPager.pageItems.map((g) => {
+                const st = statusOf(g.b);
+                const isExpanded = !!expandedProducts[g.productName];
+                return (
+                  <React.Fragment key={g.productName}>
+                    <tr className={`gd-product-row ${isExpanded ? 'expanded' : ''}`}>
+                      <td data-label="Product" className="cell-primary gd-batch-cell">
+                        <div className="gd-batch">
+                          <span className="gd-batch-icon"><Package size={16} /></span>
+                          <div>
+                            <span className="gd-batch-name">{g.productName}</span>
+                            <span className="cell-sub" style={{ fontWeight: 400 }}>
+                              {g.batches.length > 1
+                                ? `${g.batches.length} Batches (${g.batchIds.join(', ')})`
+                                : `Batch: ${g.batchIds[0] || '-'}`}
+                            </span>
+                          </div>
                         </div>
-                        <SplitBar
-                          total={b.original}
-                          parts={[
-                            { key: 'free', label: 'Free', value: b.free, unit: 'KG' },
-                            { key: 'reserved', label: 'On machine', value: b.reserved, unit: 'KG' },
-                            { key: 'used', label: 'Used', value: b.used, unit: 'KG' },
-                          ]}
-                        />
-                        <span className="cell-sub">
-                          {b.reserved > 0 && <>{fmtNum(b.reserved)} on machine · </>}{fmtNum(b.used)} used
+                      </td>
+                      <td data-label={isCurrent ? 'Raw Material' : 'Raw Material Used'} className="cell-full">
+                        {g.b.inGodown > 0 ? (
+                          <div className="gd-cell">
+                            <div className="gd-cell-top">
+                              <span><strong>{fmtNum(g.b.free)} KG</strong> free</span>
+                              <span className="text-muted">of {fmtNum(g.b.original)} KG</span>
+                            </div>
+                            <SplitBar
+                              total={g.b.original}
+                              parts={[
+                                { key: 'free', label: 'Free', value: g.b.free, unit: 'KG' },
+                                { key: 'reserved', label: 'On machine', value: g.b.reserved, unit: 'KG' },
+                                { key: 'used', label: 'Used', value: g.b.used, unit: 'KG' },
+                              ]}
+                            />
+                            <span className="cell-sub">
+                              {g.b.reserved > 0 && <>{fmtNum(g.b.reserved)} on machine · </>}{fmtNum(g.b.used)} used
+                            </span>
+                          </div>
+                        ) : (
+                          <div className="gd-done">
+                            <CheckCircle2 size={18} />
+                            <div>
+                              <span className="fw-600">All {fmtNum(g.b.used)} KG used</span>
+                              <span className="cell-sub">nothing left in godown</span>
+                            </div>
+                          </div>
+                        )}
+                      </td>
+                      <td data-label="Packaging Rolls">
+                        <span className={`gd-rolls ${g.b.rolls > 0 ? '' : 'none'}`}>
+                          <Disc3 size={15} />
+                          <strong>{fmtNum(g.b.rolls)}</strong> {g.b.rolls === 1 ? 'roll' : 'rolls'} left
                         </span>
-                      </div>
-                    ) : (
-                      <div className="gd-done">
-                        <CheckCircle2 size={18} />
-                        <div>
-                          <span className="fw-600">All {fmtNum(b.used)} KG used</span>
-                          <span className="cell-sub">nothing left in godown</span>
+                        <span className="cell-sub">
+                          {fmtNum(g.b.rollsUsed)} used of {fmtNum(g.b.rollsOriginal)}
+                          {!isCurrent && g.b.rolls > 0 && <span className="text-success"> · still in godown</span>}
+                        </span>
+                      </td>
+                      <td data-label="Status" className="cell-status">
+                        <span className={`badge ${st.cls}`}>{st.label}</span>
+                      </td>
+                      <td data-label="Actions" className="cell-actions">
+                        <div className="action-group">
+                          <button className="icon-btn view" title="Product Usage History" onClick={() => handleOpenProductHistory(g)}>
+                            <History size={16} />
+                          </button>
+                          <button
+                            className="icon-btn"
+                            title={isExpanded ? 'Hide Batches' : 'View Batches'}
+                            onClick={() => toggleExpand(g.productName)}
+                            style={{
+                              background: isExpanded ? 'var(--color-primary-light, #fee2e2)' : undefined,
+                              color: isExpanded ? 'var(--color-primary, #e11d48)' : undefined
+                            }}
+                          >
+                            {isExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                          </button>
                         </div>
-                      </div>
+                      </td>
+                    </tr>
+
+                    {isExpanded && (
+                      <tr className="gd-breakdown-row">
+                        <td colSpan={columnCount}>
+                          <div className="gd-breakdown-card" style={{ margin: '8px 16px', background: '#fff', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)', padding: '14px 16px' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                              <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                                Batches of {g.productName} ({g.batches.length})
+                              </span>
+                            </div>
+                            <div style={{ overflowX: 'auto' }}>
+                              <table className="data-table" style={{ margin: 0, width: '100%', fontSize: 13 }}>
+                                <thead>
+                                  <tr style={{ background: 'var(--color-surface-muted, #f8fafc)' }}>
+                                    <th style={{ padding: '8px 12px' }}>Batch ID</th>
+                                    <th style={{ padding: '8px 12px' }}>{isCurrent ? 'Godown Qty' : 'Raw Used'}</th>
+                                    <th style={{ padding: '8px 12px' }}>Packaging Rolls</th>
+                                    <th style={{ padding: '8px 12px' }}>Status</th>
+                                    <th style={{ padding: '8px 12px', textAlign: 'right' }}>Actions</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {g.batchBreakdowns.map(({ s, b: bb }) => {
+                                    const bSt = statusOf(bb);
+                                    return (
+                                      <tr key={s._id} style={{ borderBottom: '1px solid var(--color-border)' }}>
+                                        <td style={{ padding: '8px 12px' }}>
+                                          <span className="fw-600">{s.batchId}</span>
+                                          {s.createdAt && (
+                                            <span className="cell-sub" style={{ display: 'block', fontSize: 11, color: 'var(--color-text-muted)' }}>
+                                              {new Date(s.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
+                                            </span>
+                                          )}
+                                        </td>
+                                        <td style={{ padding: '8px 12px' }}>
+                                          {bb.inGodown > 0 ? (
+                                            <span><strong>{fmtNum(bb.free)} KG</strong> free of {fmtNum(bb.original)} KG {bb.reserved > 0 && `(${fmtNum(bb.reserved)} on machine)`}</span>
+                                          ) : (
+                                            <span>All {fmtNum(bb.used)} KG used</span>
+                                          )}
+                                        </td>
+                                        <td style={{ padding: '8px 12px' }}>
+                                          <span><strong>{fmtNum(bb.rolls)}</strong> rolls left ({fmtNum(bb.rollsUsed)} used)</span>
+                                        </td>
+                                        <td style={{ padding: '8px 12px' }}>
+                                          <span className={`badge ${bSt.cls}`}>{bSt.label}</span>
+                                        </td>
+                                        <td style={{ padding: '8px 12px', textAlign: 'right' }}>
+                                          <div className="action-group" style={{ justifyContent: 'flex-end' }}>
+                                            <button className="icon-btn view" title="Batch History" onClick={() => handleOpenHistory(s)}>
+                                              <History size={14} />
+                                            </button>
+                                            {canEdit && (
+                                              <>
+                                                <button className="icon-btn edit" title="Edit Batch" onClick={() => handleEditClick(s)}>
+                                                  <Edit size={14} />
+                                                </button>
+                                                <button className="icon-btn delete" title="Delete Batch" onClick={() => handleDelete(s._id)}>
+                                                  <Trash2 size={14} />
+                                                </button>
+                                              </>
+                                            )}
+                                          </div>
+                                        </td>
+                                      </tr>
+                                    );
+                                  })}
+                                </tbody>
+                              </table>
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
                     )}
-                  </td>
-                  <td data-label="Packaging Rolls">
-                    <span className={`gd-rolls ${b.rolls > 0 ? '' : 'none'}`}>
-                      <Disc3 size={15} />
-                      <strong>{fmtNum(b.rolls)}</strong> {b.rolls === 1 ? 'roll' : 'rolls'} left
-                    </span>
-                    <span className="cell-sub">
-                      {fmtNum(b.rollsUsed)} used of {fmtNum(b.rollsOriginal)}
-                      {!isCurrent && b.rolls > 0 && <span className="text-success"> · still in godown</span>}
-                    </span>
-                  </td>
-                  <td data-label="Status" className="cell-status">
-                    <span className={`badge ${st.cls}`}>{st.label}</span>
-                  </td>
-                  <td data-label="Actions" className="cell-actions">
-                    <div className="action-group">
-                      <button className="icon-btn view" title="Usage History" onClick={() => handleOpenHistory(s)}>
-                        <History size={16} />
-                      </button>
-                      {canEdit && (
-                        <>
-                          {isSuperAdmin() && (
-                          <button className="icon-btn edit" title="Edit" onClick={() => handleEditClick(s)}>
-                            <Edit size={16} />
-                          </button>
-                          )}
-                          {isSuperAdmin() && (
-                          <button className="icon-btn delete" title="Delete" onClick={() => handleDelete(s._id)}>
-                            <Trash2 size={16} />
-                          </button>
-                          )}
-                        </>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
+                  </React.Fragment>
+                );
+              })
+            )}
           </tbody>
         </table>
       </div>
@@ -355,7 +535,7 @@ const GodownTab = () => {
       <Modal
         isOpen={showHistoryModal && !!selectedStock}
         title="Usage History"
-        subtitle={selectedStock ? `${selectedStock.batchId} · ${selectedStock.productName}` : ''}
+        subtitle={selectedStock ? (selectedStock.isProduct ? `${selectedStock.productName} · ${selectedStock.batches?.length || selectedStock.batchId.split(',').length} Batches (${selectedStock.batchId})` : `${selectedStock.batchId} · ${selectedStock.productName}`) : ''}
         onClose={() => setShowHistoryModal(false)}
         size="lg"
         footer={<button type="button" className="btn-secondary" onClick={() => setShowHistoryModal(false)}>Close</button>}
@@ -419,7 +599,7 @@ const GodownTab = () => {
                   ))}
 
                   {historyRuns.length === 0 && (
-                    <tr><td colSpan="5" className="cell-empty">{historyLoading ? 'Loading...' : 'This batch has not been used on a machine yet.'}</td></tr>
+                    <tr><td colSpan="5" className="cell-empty">{historyLoading ? 'Loading...' : 'No machine runs found yet.'}</td></tr>
                   )}
                 </tbody>
               </table>
@@ -455,12 +635,22 @@ const GodownTab = () => {
           <>
             <div className="form-grid">
               <div className="form-group" style={{ marginBottom: 0 }}>
-                <label className="form-label">Raw Material in Godown<span className="req">*</span></label>
+                <label className="form-label">
+                  Raw Material in Godown<span className="req">*</span>
+                  <span className="unit-toggle">
+                    {['KG', 'GM'].map(u => (
+                      <button key={u} type="button" className={editRawUnit === u ? 'active' : ''} onClick={() => handleEditRawUnitChange(u)}>{u}</button>
+                    ))}
+                  </span>
+                </label>
                 <div className="input-affix" style={eInvalid ? { borderColor: 'var(--color-danger)' } : undefined}>
                   <input type="number" step="any" min="0" value={editData.packagingGodownQuantity} onChange={e => setEditData({ ...editData, packagingGodownQuantity: e.target.value })} required />
-                  <span className="affix">KG</span>
+                  <span className="affix">{editRawUnit}</span>
                 </div>
-                <p className="form-hint">Includes any KG loaded on a machine</p>
+                <p className="form-hint">
+                  {editData.packagingGodownQuantity !== '' && editRawUnit === 'GM' ? `= ${fmtNum(eRaw)} KG · ` : ''}
+                  Includes any KG loaded on a machine
+                </p>
               </div>
               <div className="form-group" style={{ marginBottom: 0 }}>
                 <label className="form-label">Packaging Rolls<span className="req">*</span></label>

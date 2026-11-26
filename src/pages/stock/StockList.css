@@ -268,6 +268,35 @@
   .stock-batch-meter {
     min-width: 0;
   }
+  .stock-product-body {
+    padding: 14px;
+  }
+  .stock-product-body .data-table tbody {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    gap: 12px;
+  }
+}
+
+@media (max-width: 900px) {
+  .stock-product-body .data-table tbody {
+    grid-template-columns: 1fr;
+  }
+  .stock-product-header {
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 14px 16px;
+  }
+  .stock-product-name {
+    width: 100%;
+  }
+  .stock-product-stats {
+    width: 100%;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 10px;
+    border-top: 1px dashed var(--color-border);
+  }
 }
 
 @media (max-width: 640px) {

@@ -45,15 +45,25 @@ export const generatePurchaseBill = (purchase) => {
   doc.setFont(undefined, 'normal');
   doc.text('Supplier', 14, 52);
   doc.text(':', 30, 52);
-  doc.text(String(purchase.supplier), 33, 52);
+  doc.text(String(purchase.supplier) + (purchase.partyMobileNumber ? ` (+91 ${purchase.partyMobileNumber})` : ''), 33, 52);
   
-  doc.text('Bill No', 14, 57);
+  doc.text('Purchase ID', 14, 57);
   doc.text(':', 30, 57);
   doc.text(String(purchase.id), 33, 57);
   
-  doc.text('Bill Date', 14, 62);
-  doc.text(':', 30, 62);
-  doc.text(new Date(purchase.date).toLocaleDateString(), 33, 62);
+  if (purchase.billNumber) {
+    doc.text('Bill No', 14, 62);
+    doc.text(':', 30, 62);
+    doc.text(String(purchase.billNumber), 33, 62);
+
+    doc.text('Bill Date', 14, 67);
+    doc.text(':', 30, 67);
+    doc.text(new Date(purchase.date).toLocaleDateString(), 33, 67);
+  } else {
+    doc.text('Bill Date', 14, 62);
+    doc.text(':', 30, 62);
+    doc.text(new Date(purchase.date).toLocaleDateString(), 33, 62);
+  }
   
   // Balance Details (Right)
   doc.setFontSize(14);
@@ -72,7 +82,7 @@ export const generatePurchaseBill = (purchase) => {
   
   // Table
   autoTable(doc, {
-    startY: 70,
+    startY: purchase.billNumber ? 75 : 70,
     head: [['SL', 'Item Description', 'Rate / KG', 'Order Qty', 'Rec. Qty', 'Total']],
     body: [
       ['1', purchase.item, `Rs. ${purchase.rate}`, `${purchase.quantity} KG`, purchase.status === 'Completed' ? `${purchase.receivedQuantity ?? purchase.quantity} KG` : '-', `Rs. ${purchase.total}`]
@@ -251,9 +261,9 @@ export const generatePurchaseReport = (purchaseList) => {
   // Prepare Table Data
   const tableData = purchaseList.map((item, index) => [
     index + 1,
-    item.id,
+    item.billNumber ? `${item.id}\n(${item.billNumber})` : item.id,
     new Date(item.date).toLocaleDateString(),
-    item.supplier,
+    [item.supplier, item.partyMobileNumber ? `+91 ${item.partyMobileNumber}` : ''].filter(Boolean).join('\n'),
     item.item,
     `${item.quantity} KG`,
     item.status === 'Completed' ? `${item.receivedQuantity ?? item.quantity} KG` : '-',
@@ -575,6 +585,11 @@ export const generateChallanPDF = (dispatch) => {
   
   doc.text(`Driver Name: ${dispatch.driverName || '-'}`, 14, finalY + 10);
   doc.text(`Tempo No: ${dispatch.tempoNumberPlate || '-'}`, 14, finalY + 15);
+  if (dispatch.driverFreightTotal > 0 || dispatch.driverRatePerKg > 0) {
+    const rateUnit = dispatch.driverRateUnit === 'paise' ? 'p' : 'Rs.';
+    const rateStr = dispatch.driverRatePerKg ? ` (@ ${rateUnit}${dispatch.driverRatePerKg}/KG)` : '';
+    doc.text(`Freight: Rs. ${dispatch.driverFreightTotal || 0}${rateStr}`, 110, finalY + 15);
+  }
   // From / To addresses (older challans may not have them)
   const fromLines = doc.splitTextToSize(`From: ${dispatch.fromAddress || '-'}`, 85);
   const toLines = doc.splitTextToSize(`To: ${dispatch.destinationAddress || dispatch.destinationStore || '-'}`, 85);
@@ -631,6 +646,11 @@ export const generateSendChallanPDF = (request) => {
   doc.text(`Driver Mobile: ${request.driverMobileNumber || '-'}`, 120, y);
   y += 5;
   doc.text(`Tempo No: ${request.tempoNumberPlate || '-'}`, 14, y);
+  if (request.driverFreightTotal > 0 || request.driverRatePerKg > 0) {
+    const rateText = request.driverRateUnit === 'paise' ? `${request.driverRatePerKg} p/KG` : `Rs ${request.driverRatePerKg}/KG`;
+    const advText = request.driverAdvance > 0 ? ` · Advance: Rs ${request.driverAdvance}` : '';
+    doc.text(`Freight: Rs ${request.driverFreightTotal || 0} (${rateText})${advText}`, 120, y);
+  }
   y += 7;
   const fromLines = doc.splitTextToSize(`From: ${request.fromAddress || '-'}`, 85);
   const toLines = doc.splitTextToSize(`To: ${request.toAddress || '-'}`, 85);
@@ -729,16 +749,26 @@ export const generateSaleBill = (sale) => {
   doc.text(`${sale.paymentMode || 'Cash'} (${sale.paymentStatus || 'Paid'})`, 155, 67);
   
   // Items Table
-  const tableRows = (sale.items || []).map((item, index) => [
-    index + 1,
-    item.productName,
-    item.challanId || item.productionBatchId || '-',
-    `${item.packetSizeGrams}g`,
-    `${item.quantityTheli} Packets`,
-    `${item.weightKg} KG`,
-    `Rs. ${item.sellingRate} / ${item.rateType === 'kg' ? 'kg' : 'packet'}`,
-    `Rs. ${item.itemAmount}`
-  ]);
+  const tableRows = (sale.items || []).map((item, index) => {
+    const unit = item.soldUnit || item.rateType || 'theli';
+    const qtyStr = unit === 'kg'
+      ? `${item.soldQuantity || item.weightKg} KG`
+      : unit === 'gram'
+      ? `${item.soldQuantity || ((item.weightKg || 0) * 1000)} g`
+      : `${item.quantityTheli} Packets`;
+    const rateUnitStr = item.rateType === 'kg' ? 'kg' : item.rateType === 'gram' ? 'g' : 'packet';
+
+    return [
+      index + 1,
+      item.productName,
+      item.challanId || item.productionBatchId || '-',
+      `${item.packetSizeGrams}g`,
+      qtyStr,
+      `${item.weightKg} KG`,
+      `Rs. ${item.sellingRate} / ${rateUnitStr}`,
+      `Rs. ${item.itemAmount}`
+    ];
+  });
   
   autoTable(doc, {
     startY: 72,
@@ -1163,3 +1193,579 @@ export const generateSaleBookReport = ({ bills = [], from = '', to = '' }) => {
   });
   doc.save(`Sale_Book_${from || 'all'}_${to || 'all'}.pdf`);
 };
+
+// ==========================================================================
+// TEAM & PAYROLL PDF REPORTS
+// ==========================================================================
+
+const teamHeader = (doc, title, period) => {
+  const pageW = doc.internal.pageSize.width;
+  doc.setFontSize(22);
+  doc.setFont(undefined, 'bold');
+  doc.setTextColor(...FIN_RED);
+  doc.text('RAVANI', 14, 23);
+  doc.setTextColor(...FIN_DARK);
+  doc.text(' MURMURA', 44, 23);
+  doc.setFontSize(8.5);
+  doc.setFont(undefined, 'normal');
+  doc.setTextColor(...FIN_MUTED);
+  doc.text('FACTORY & WORKFORCE MANAGEMENT', 14, 28);
+
+  const boxW = 86;
+  const boxX = pageW - 14 - boxW;
+  doc.setFillColor(...FIN_LIGHT);
+  doc.rect(boxX, 11, boxW, 22, 'F');
+  doc.setFontSize(11);
+  doc.setFont(undefined, 'bold');
+  doc.setTextColor(...FIN_RED);
+  doc.text(title, boxX + 4, 18);
+  doc.setFontSize(8);
+  doc.setFont(undefined, 'normal');
+  doc.setTextColor(...FIN_MUTED);
+  doc.text(`Period: ${period}`, boxX + 4, 24);
+  doc.text(`Printed: ${new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}`, boxX + 4, 29);
+};
+
+/**
+ * 1. Staff Attendance PDF Report (Daily Attendance or Directory or Monthly Summary)
+ */
+export const generateStaffAttendanceReport = ({
+  list = [],
+  dateStr = '',
+  summary = {},
+  isMonthly = false,
+  month = ''
+}) => {
+  const doc = new jsPDF();
+  const title = isMonthly ? 'MONTHLY ATTENDANCE' : 'DAILY ATTENDANCE REPORT';
+  const period = isMonthly ? (month || 'Current Month') : (dateStr ? finLongDate(dateStr) : 'Today');
+
+  teamHeader(doc, title, period);
+
+  let y = 42;
+  if (!isMonthly) {
+    const presentCount = summary.present ?? list.filter(i => i.status === 'Present').length;
+    const halfCount = summary.halfDay ?? list.filter(i => i.status === 'Half Day').length;
+    const absentCount = summary.absent ?? list.filter(i => i.status === 'Absent').length;
+    const leaveCount = summary.paidLeave ?? list.filter(i => i.status === 'Paid Leave').length;
+
+    y = finBreakdown(doc, y, 'Daily Attendance Summary', [
+      ['Total Active Staff', String(list.length)],
+      ['Present (1.0)', String(presentCount)],
+      ['Half Day (0.5)', String(halfCount)],
+      ['Absent (0.0)', String(absentCount)],
+      ['Paid Leave (1.0)', String(leaveCount)]
+    ]);
+
+    finTable(doc, y - 2, {
+      head: ['#', 'Emp ID', 'Staff Member', 'Role & Dept', 'Salary Type', 'Base Salary', 'Status', 'OT (Hrs)', 'Notes'],
+      body: list.map((item, i) => [
+        i + 1,
+        item.employeeId || '-',
+        item.name || '-',
+        `${item.role || 'Worker'} (${item.department || 'General'})`,
+        item.salaryType || 'Monthly',
+        finRs(item.baseSalary),
+        item.status || 'Present',
+        item.overtimeHours ? `${item.overtimeHours} hrs` : '-',
+        item.notes || '-'
+      ]),
+      columnStyles: {
+        0: { halign: 'center', cellWidth: 8 },
+        1: { cellWidth: 20 },
+        4: { cellWidth: 20 },
+        5: { halign: 'right', cellWidth: 24 },
+        6: { halign: 'center', cellWidth: 22, fontStyle: 'bold' },
+        7: { halign: 'center', cellWidth: 16 }
+      },
+      empty: 'No attendance records available for this date',
+      footerText: 'Staff Attendance Report'
+    });
+  } else {
+    // Monthly Summary table
+    y = finBreakdown(doc, y, 'Monthly Attendance Overview', [
+      ['Total Staff', String(list.length)],
+      ['Month', month || 'Current']
+    ]);
+
+    finTable(doc, y - 2, {
+      head: ['#', 'Emp ID', 'Staff Member', 'Role & Dept', 'Base Salary', 'Present', 'Half Days', 'Absent', 'Paid Leave', 'OT (Hrs)'],
+      body: list.map((item, i) => [
+        i + 1,
+        item.member?.employeeId || '-',
+        item.member?.name || '-',
+        `${item.member?.role || '-'} (${item.member?.department || '-'})`,
+        finRs(item.member?.baseSalary),
+        String(item.present || 0),
+        String(item.halfDay || 0),
+        String(item.absent || 0),
+        String(item.paidLeave || 0),
+        item.totalOT ? `${item.totalOT} hrs` : '-'
+      ]),
+      columnStyles: {
+        0: { halign: 'center', cellWidth: 8 },
+        1: { cellWidth: 20 },
+        4: { halign: 'right', cellWidth: 24 },
+        5: { halign: 'center', cellWidth: 16, fontStyle: 'bold' },
+        6: { halign: 'center', cellWidth: 16 },
+        7: { halign: 'center', cellWidth: 16 },
+        8: { halign: 'center', cellWidth: 18 },
+        9: { halign: 'center', cellWidth: 16 }
+      },
+      empty: 'No attendance summary data for this month',
+      footerText: 'Monthly Attendance Summary'
+    });
+  }
+
+  const cleanName = (isMonthly ? `Monthly_Attendance_${month}` : `Staff_Attendance_${dateStr}`).replace(/[^\w-]/g, '_');
+  doc.save(`${cleanName}.pdf`);
+};
+
+/**
+ * 2. Staff Advance Report PDF (Member Balances or Full Advance History)
+ */
+export const generateStaffAdvanceReport = ({
+  balances = [],
+  summary = {},
+  isHistory = false,
+  advances = []
+}) => {
+  const doc = new jsPDF();
+  const title = isHistory ? 'STAFF ADVANCE HISTORY' : 'STAFF ADVANCE STATEMENT';
+  const period = new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+
+  teamHeader(doc, title, period);
+
+  let y = 42;
+
+  if (!isHistory) {
+    const totalGiven = summary.totalGiven ?? balances.reduce((s, b) => s + (b.totalGiven || 0), 0);
+    const totalDeducted = summary.totalDeducted ?? balances.reduce((s, b) => s + (b.totalDeducted || 0), 0);
+    const pendingBalance = summary.pendingBalance ?? balances.reduce((s, b) => s + (b.pendingBalance || 0), 0);
+    const staffWithPending = balances.filter(b => b.pendingBalance > 0).length;
+
+    y = finBreakdown(doc, y, 'Advance Portfolio Summary', [
+      ['Total Advances Given', finRs(totalGiven)],
+      ['Settled in Salary', finRs(totalDeducted)],
+      ['Pending Advance Balance', finRs(pendingBalance)],
+      ['Staff with Pending Balance', `${staffWithPending} of ${balances.length}`]
+    ]);
+
+    finTable(doc, y - 2, {
+      head: ['#', 'Emp ID', 'Staff Member', 'Role & Dept', 'Base Salary', 'Total Given', 'Deducted', 'Pending Balance', 'Status'],
+      body: balances.map((b, i) => {
+        const m = b.member || {};
+        const isPending = (b.pendingBalance || 0) > 0;
+        return [
+          i + 1,
+          m.employeeId || '-',
+          m.name || '-',
+          `${m.role || '-'} (${m.department || '-'})`,
+          finRs(m.baseSalary),
+          finRs(b.totalGiven),
+          finRs(b.totalDeducted),
+          finRs(b.pendingBalance),
+          isPending ? 'Pending' : 'Clear'
+        ];
+      }),
+      foot: [
+        { content: 'Total', colSpan: 5, styles: { halign: 'right' } },
+        finRs(totalGiven),
+        finRs(totalDeducted),
+        finRs(pendingBalance),
+        ''
+      ],
+      columnStyles: {
+        0: { halign: 'center', cellWidth: 8 },
+        1: { cellWidth: 20 },
+        4: { halign: 'right', cellWidth: 22 },
+        5: { halign: 'right', cellWidth: 24 },
+        6: { halign: 'right', cellWidth: 22 },
+        7: { halign: 'right', cellWidth: 25, fontStyle: 'bold' },
+        8: { halign: 'center', cellWidth: 18 }
+      },
+      empty: 'No staff advance balances found',
+      footerText: 'Staff Advance Statement'
+    });
+  } else {
+    // Advance History Transactions
+    const totalAmount = advances.reduce((s, a) => s + (a.amount || 0), 0);
+    const totalDeducted = advances.reduce((s, a) => s + (a.amountDeducted || 0), 0);
+    const totalPending = totalAmount - totalDeducted;
+
+    y = finBreakdown(doc, y, 'Advance Transactions Overview', [
+      ['Total Given Amount', finRs(totalAmount)],
+      ['Amount Deducted', finRs(totalDeducted)],
+      ['Pending to Deduct', finRs(totalPending)],
+      ['Total Entries', String(advances.length)]
+    ]);
+
+    finTable(doc, y - 2, {
+      head: ['#', 'Date', 'Emp ID', 'Staff Member', 'Amount', 'Paid From', 'Mode', 'Purpose', 'Deducted', 'Status'],
+      body: advances.map((a, i) => [
+        i + 1,
+        finShortDate(a.advanceDate || a.createdAt),
+        a.member?.employeeId || '-',
+        a.member?.name || '-',
+        finRs(a.amount),
+        a.paidFrom || 'Cash',
+        a.paymentMode || 'Cash',
+        a.reason || 'Advance',
+        finRs(a.amountDeducted || 0),
+        a.status || 'Pending'
+      ]),
+      foot: [
+        { content: 'Total', colSpan: 4, styles: { halign: 'right' } },
+        finRs(totalAmount),
+        '',
+        '',
+        '',
+        finRs(totalDeducted),
+        ''
+      ],
+      columnStyles: {
+        0: { halign: 'center', cellWidth: 8 },
+        1: { cellWidth: 22 },
+        2: { cellWidth: 18 },
+        4: { halign: 'right', cellWidth: 22, fontStyle: 'bold' },
+        8: { halign: 'right', cellWidth: 22 },
+        9: { halign: 'center', cellWidth: 18 }
+      },
+      empty: 'No advance transactions recorded',
+      footerText: 'Staff Advance Transaction History'
+    });
+  }
+
+  const cleanName = (isHistory ? `Staff_Advance_History` : `Staff_Advance_Balances`).replace(/[^\w-]/g, '_');
+  doc.save(`${cleanName}_${new Date().toISOString().slice(0, 10)}.pdf`);
+};
+
+/**
+ * 3. Monthly Payroll Statement PDF (Landscape orientation with full breakdown)
+ */
+export const generateMonthlyPayrollReport = ({
+  payrolls = [],
+  month = '',
+  summary = {}
+}) => {
+  const doc = new jsPDF('landscape');
+  const monthTitle = month || 'Current Month';
+
+  teamHeader(doc, 'MONTHLY PAYROLL STATEMENT', monthTitle);
+
+  const totalGross = summary.totalGross ?? payrolls.reduce((s, p) => s + (p.grossEarned || 0), 0);
+  const totalBonus = summary.totalBonus ?? payrolls.reduce((s, p) => s + (p.bonus || 0) + (p.overtimePay || 0), 0);
+  const totalAdvDed = summary.totalAdvanceDeducted ?? payrolls.reduce((s, p) => s + (p.advanceDeducted || 0), 0);
+  const totalNet = summary.totalNetPayable ?? payrolls.reduce((s, p) => s + (p.netPayable || 0), 0);
+  const totalPaid = summary.totalPaid ?? payrolls.reduce((s, p) => s + (p.amountPaid || 0), 0);
+  const totalBalDue = summary.totalBalanceDue ?? payrolls.reduce((s, p) => s + (p.balanceDue || 0), 0);
+
+  let y = finBreakdown(doc, 40, 'Payroll Financial Summary', [
+    ['Total Staff', String(payrolls.length)],
+    ['Total Gross Salary', finRs(totalGross)],
+    ['Advance Deducted', finRs(totalAdvDed)],
+    ['Bonus & Overtime', finRs(totalBonus)],
+    ['Total Net Payable', finRs(totalNet)],
+    ['Total Salary Paid', finRs(totalPaid)],
+    ['Remaining Balance Due', finRs(totalBalDue)]
+  ]);
+
+  finTable(doc, y - 2, {
+    head: [
+      '#',
+      'Emp ID',
+      'Staff Member',
+      'Role & Dept',
+      'Wage Structure',
+      'Attendance',
+      'Gross Salary',
+      'Bonus / OT',
+      'Adv. Deducted',
+      'Other Ded.',
+      'Net Payable',
+      'Paid Amount',
+      'Balance Due',
+      'Status'
+    ],
+    body: payrolls.map((p, i) => {
+      const m = p.member || {};
+      const bonusOt = (p.bonus || 0) + (p.overtimePay || 0);
+      return [
+        i + 1,
+        m.employeeId || '-',
+        m.name || '-',
+        `${m.role || '-'} (${m.department || '-'})`,
+        `${finRs(p.baseSalary)} ${p.salaryType === 'Daily' ? '/d' : '/m'}`,
+        `${p.presentDays || 0}/${p.totalDaysInMonth || 30}d`,
+        finRs(p.grossEarned),
+        bonusOt > 0 ? `+${finRs(bonusOt)}` : '-',
+        p.advanceDeducted > 0 ? `-${finRs(p.advanceDeducted)}` : '-',
+        p.otherDeductions > 0 ? `-${finRs(p.otherDeductions)}` : '-',
+        finRs(p.netPayable),
+        finRs(p.amountPaid || 0),
+        finRs(p.balanceDue || 0),
+        p.status || 'Unpaid'
+      ];
+    }),
+    foot: [
+      { content: 'Total', colSpan: 6, styles: { halign: 'right' } },
+      finRs(totalGross),
+      bonusOtTotal(payrolls) > 0 ? `+${finRs(bonusOtTotal(payrolls))}` : '-',
+      totalAdvDed > 0 ? `-${finRs(totalAdvDed)}` : '-',
+      '-',
+      finRs(totalNet),
+      finRs(totalPaid),
+      finRs(totalBalDue),
+      ''
+    ],
+    columnStyles: {
+      0: { halign: 'center', cellWidth: 8 },
+      1: { cellWidth: 18 },
+      5: { halign: 'center', cellWidth: 18 },
+      6: { halign: 'right', cellWidth: 23 },
+      7: { halign: 'right', cellWidth: 20 },
+      8: { halign: 'right', cellWidth: 22 },
+      9: { halign: 'right', cellWidth: 20 },
+      10: { halign: 'right', cellWidth: 24, fontStyle: 'bold' },
+      11: { halign: 'right', cellWidth: 22 },
+      12: { halign: 'right', cellWidth: 24, fontStyle: 'bold' },
+      13: { halign: 'center', cellWidth: 18 }
+    },
+    empty: 'No payroll records generated for this month. Click "Generate / Recalculate Payroll".',
+    footerText: 'Monthly Payroll Statement'
+  });
+
+  const cleanMonth = (month || 'month').replace(/[^\w-]/g, '_');
+  doc.save(`Monthly_Payroll_${cleanMonth}.pdf`);
+};
+
+const bonusOtTotal = (payrolls) => payrolls.reduce((s, p) => s + (p.bonus || 0) + (p.overtimePay || 0), 0);
+
+/**
+ * 4. Single Member Monthly Attendance PDF Report
+ */
+export const generateSingleMemberAttendancePDF = ({
+  member = {},
+  month = '',
+  records = {},
+  summary = {}
+}) => {
+  const doc = new jsPDF();
+  const monthTitle = month || 'Current Month';
+
+  teamHeader(doc, 'STAFF ATTENDANCE REPORT', monthTitle);
+
+  let y = finBreakdown(doc, 40, 'Staff Member Details', [
+    ['Staff Member', member.name || '-'],
+    ['Employee ID', member.employeeId || '-'],
+    ['Role & Dept', `${member.role || '-'} (${member.department || '-'})`],
+    ['Salary Structure', `${finRs(member.baseSalary)} ${member.salaryType === 'Daily' ? '/ Day' : '/ Month'}`],
+    ['Phone', member.phone ? `+91 ${member.phone}` : '-']
+  ]);
+
+  y = finBreakdown(doc, y, 'Monthly Attendance Summary', [
+    ['Present Days (P)', String(summary.present || 0)],
+    ['Half Days (H)', String(summary.halfDay || 0)],
+    ['Absent Days (A)', String(summary.absent || 0)],
+    ['Paid Leaves (L)', String(summary.paidLeave || 0)],
+    ['Total Days Counted', `${summary.totalDayValue || 0} days`],
+    ['Total Overtime', `${summary.totalOT || 0} hrs`]
+  ]);
+
+  // Sort dates
+  const dateKeys = Object.keys(records).sort();
+  const dayRows = dateKeys.map(d => {
+    const rec = records[d];
+    const dayOfWeek = new Date(`${d}T12:00:00Z`).toLocaleDateString('en-IN', { weekday: 'short' });
+    return [
+      finShortDate(d),
+      dayOfWeek,
+      rec?.status || 'Present',
+      rec?.dayValue !== undefined ? `${rec.dayValue} day` : '1.0 day',
+      rec?.overtimeHours > 0 ? `${rec.overtimeHours} hrs` : '-',
+      rec?.notes || '-'
+    ];
+  });
+
+  finTable(doc, y - 2, {
+    head: ['Date', 'Day', 'Attendance Status', 'Day Value', 'Overtime (Hrs)', 'Notes'],
+    body: dayRows,
+    columnStyles: {
+      0: { cellWidth: 26 },
+      1: { cellWidth: 20 },
+      2: { cellWidth: 32, fontStyle: 'bold' },
+      3: { halign: 'center', cellWidth: 22 },
+      4: { halign: 'center', cellWidth: 24 }
+    },
+    empty: 'No attendance records logged for this month',
+    footerText: `Individual Attendance Report · ${member.name || 'Staff'}`
+  });
+
+  const cleanName = `${(member.name || 'Staff').replace(/[^\w-]/g, '_')}_Attendance_${month}`.replace(/[^\w-]/g, '_');
+  doc.save(`${cleanName}.pdf`);
+};
+
+/**
+ * 5. Single Member Advance Statement PDF
+ */
+export const generateSingleMemberAdvancePDF = ({
+  member = {},
+  totalGiven = 0,
+  totalDeducted = 0,
+  pendingBalance = 0,
+  advances = []
+}) => {
+  const doc = new jsPDF();
+  const dateStr = new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+
+  teamHeader(doc, 'STAFF ADVANCE STATEMENT', dateStr);
+
+  let y = finBreakdown(doc, 40, 'Staff Member Details', [
+    ['Staff Member', member.name || '-'],
+    ['Employee ID', member.employeeId || '-'],
+    ['Role & Dept', `${member.role || '-'} (${member.department || '-'})`],
+    ['Base Salary', finRs(member.baseSalary)],
+    ['Phone', member.phone ? `+91 ${member.phone}` : '-']
+  ]);
+
+  y = finBreakdown(doc, y, 'Advance Balance Overview', [
+    ['Total Advances Taken', finRs(totalGiven)],
+    ['Deducted in Salary', finRs(totalDeducted)],
+    ['Pending Advance Balance', finRs(pendingBalance)],
+    ['Current Status', pendingBalance > 0 ? 'Pending Balance' : 'Fully Clear']
+  ]);
+
+  finTable(doc, y - 2, {
+    head: ['#', 'Date', 'Amount', 'Paid From', 'Payment Mode', 'Purpose', 'Deducted', 'Status'],
+    body: advances.map((a, i) => [
+      i + 1,
+      finShortDate(a.advanceDate || a.createdAt),
+      finRs(a.amount),
+      a.paidFrom || 'Cash',
+      a.paymentMode || 'Cash',
+      a.reason || 'Advance',
+      finRs(a.amountDeducted || 0),
+      a.status || 'Pending'
+    ]),
+    foot: [
+      { content: 'Total', colSpan: 2, styles: { halign: 'right' } },
+      finRs(totalGiven),
+      '',
+      '',
+      '',
+      finRs(totalDeducted),
+      ''
+    ],
+    columnStyles: {
+      0: { halign: 'center', cellWidth: 8 },
+      1: { cellWidth: 24 },
+      2: { halign: 'right', cellWidth: 25, fontStyle: 'bold' },
+      6: { halign: 'right', cellWidth: 24 },
+      7: { halign: 'center', cellWidth: 20 }
+    },
+    empty: 'No advance entries recorded for this team member',
+    footerText: `Individual Advance Statement · ${member.name || 'Staff'}`
+  });
+
+  const cleanName = `${(member.name || 'Staff').replace(/[^\w-]/g, '_')}_Advance_Statement`.replace(/[^\w-]/g, '_');
+  doc.save(`${cleanName}.pdf`);
+};
+
+/**
+ * 6. Single Member Payslip / Salary Slip PDF
+ */
+export const generateSingleMemberPayslipPDF = (payroll) => {
+  if (!payroll) return;
+  const doc = new jsPDF();
+  const m = payroll.member || {};
+  const monthTitle = payroll.monthLabel || payroll.month || 'Current Month';
+
+  teamHeader(doc, 'SALARY SLIP / PAY VOUCHER', monthTitle);
+
+  let y = finBreakdown(doc, 40, 'Employee & Wage Information', [
+    ['Employee Name', m.name || '-'],
+    ['Employee ID', m.employeeId || '-'],
+    ['Role & Dept', `${m.role || '-'} (${m.department || '-'})`],
+    ['Salary Structure', `${finRs(payroll.baseSalary)} ${payroll.salaryType === 'Daily' ? '/ Day' : '/ Month'}`],
+    ['Bank / UPI Details', [m.bankName, m.accountNo && `A/C ${m.accountNo}`, m.upiId].filter(Boolean).join(' · ') || 'Cash']
+  ]);
+
+  y = finBreakdown(doc, y, 'Monthly Attendance Breakdown', [
+    ['Total Days in Month', `${payroll.totalDaysInMonth || 30} days`],
+    ['Present Days', `${payroll.presentDays || 0} days`],
+    ['Half Days', `${payroll.halfDays || 0} half days`],
+    ['Absent Days', `${payroll.absentDays || 0} days`],
+    ['Paid Leaves', `${payroll.paidLeaveDays || 0} days`],
+    ['Overtime Hours', `${payroll.overtimeHours || 0} hrs`]
+  ]);
+
+  const totalEarnings = (payroll.grossEarned || 0) + (payroll.bonus || 0) + (payroll.overtimePay || 0);
+  const totalDeductions = (payroll.advanceDeducted || 0) + (payroll.otherDeductions || 0);
+
+  // Earnings & Deductions Table
+  finTable(doc, y - 2, {
+    head: ['Earnings Component', 'Amount (Rs.)', 'Deduction Component', 'Amount (Rs.)'],
+    body: [
+      ['Gross Salary Earned', finRs(payroll.grossEarned), 'Advance Deducted', payroll.advanceDeducted > 0 ? `-${finRs(payroll.advanceDeducted)}` : '-'],
+      ['Bonus / Allowance', payroll.bonus > 0 ? `+${finRs(payroll.bonus)}` : '-', 'Leave / Other Deductions', payroll.otherDeductions > 0 ? `-${finRs(payroll.otherDeductions)}` : '-'],
+      ['Overtime Pay', payroll.overtimePay > 0 ? `+${finRs(payroll.overtimePay)}` : '-', '', '']
+    ],
+    foot: [
+      'Total Earnings',
+      finRs(totalEarnings),
+      'Total Deductions',
+      finRs(totalDeductions)
+    ],
+    columnStyles: {
+      0: { cellWidth: 50 },
+      1: { halign: 'right', cellWidth: 40, fontStyle: 'bold' },
+      2: { cellWidth: 50 },
+      3: { halign: 'right', cellWidth: 40, fontStyle: 'bold' }
+    },
+    empty: 'No salary details',
+    footerText: `Monthly Salary Voucher · ${m.name || 'Employee'}`
+  });
+
+  const finalY = (doc.lastAutoTable?.finalY || y + 40) + 8;
+
+  // Net Payable & Balance Due Highlight Box
+  doc.setFillColor(...FIN_LIGHT);
+  doc.rect(14, finalY, doc.internal.pageSize.width - 28, 22, 'F');
+  doc.setFontSize(10);
+  doc.setFont(undefined, 'bold');
+  doc.setTextColor(...FIN_DARK);
+  doc.text('Net Payable Salary:', 18, finalY + 8);
+  doc.setTextColor(...FIN_RED);
+  doc.text(finRs(payroll.netPayable), 55, finalY + 8);
+
+  doc.setTextColor(...FIN_DARK);
+  doc.text('Paid Amount:', 18, finalY + 16);
+  doc.setTextColor(4, 120, 87);
+  doc.text(finRs(payroll.amountPaid || 0), 45, finalY + 16);
+
+  doc.setTextColor(...FIN_DARK);
+  doc.text('Remaining Balance Due:', 110, finalY + 8);
+  doc.setTextColor(payroll.balanceDue > 0 ? 180 : 4, payroll.balanceDue > 0 ? 83 : 120, payroll.balanceDue > 0 ? 9 : 87);
+  doc.text(finRs(payroll.balanceDue || 0), 160, finalY + 8);
+
+  doc.setTextColor(...FIN_DARK);
+  doc.text('Payment Status:', 110, finalY + 16);
+  doc.setFont(undefined, 'bold');
+  doc.text(payroll.status || 'Unpaid', 145, finalY + 16);
+
+  // Signature Block
+  const sigY = finalY + 36;
+  doc.setFontSize(8.5);
+  doc.setFont(undefined, 'normal');
+  doc.setTextColor(...FIN_DARK);
+  doc.text('____________________________', 24, sigY);
+  doc.text('Authorized Signatory', 28, sigY + 5);
+
+  doc.text('____________________________', doc.internal.pageSize.width - 70, sigY);
+  doc.text('Employee Signature', doc.internal.pageSize.width - 66, sigY + 5);
+
+  const cleanName = `${(m.name || 'Employee').replace(/[^\w-]/g, '_')}_Salary_Slip_${payroll.month || 'month'}`.replace(/[^\w-]/g, '_');
+  doc.save(`${cleanName}.pdf`);
+};
+
+

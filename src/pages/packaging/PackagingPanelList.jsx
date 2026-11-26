@@ -1,5 +1,5 @@
 import React from 'react';
-import { Package } from 'lucide-react';
+import { Package, LayoutDashboard } from 'lucide-react';
 import AccountManager from '../../components/common/AccountManager';
 
 const panelConfig = {
@@ -12,6 +12,7 @@ const panelConfig = {
   addLabel: 'Add Packaging Panel',
   namePlaceholder: 'e.g. Packaging Unit 1',
   emailPlaceholder: 'packaging@example.com',
+  rowLink: { icon: LayoutDashboard, title: 'Open packaging operations', to: () => `/packaging/dashboard` },
 };
 
 const PackagingPanelList = () => <AccountManager config={panelConfig} />;

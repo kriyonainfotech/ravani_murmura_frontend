@@ -3,6 +3,7 @@
   height: 100vh; /* Full screen height */
   position: sticky;
   top: 0;
+  flex-shrink: 0;
   background-color: var(--color-surface); /* Pure white background */
   border-right: 1px solid var(--color-border); /* Subtle right border */
   

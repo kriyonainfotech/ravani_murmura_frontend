@@ -4,6 +4,7 @@ import axios from 'axios';
 import Modal from '../common/Modal';
 import CustomDropdown from '../common/CustomDropdown';
 import { useAccountBalances, accountOptions } from '../../pages/finance/AccountBalances';
+import { useCostingUnit, COSTING_UNITS } from '../../context/CostingUnitContext';
 import '../purchase/PurchasePaymentFields.css';
 import './SaleModals.css';
 
@@ -29,6 +30,8 @@ const AddSaleModal = ({ isOpen, onClose, onSave, initialSellFrom = 'Shop', initi
   const [loadingStock, setLoadingStock] = useState(false);
   const [productSettingsList, setProductSettingsList] = useState([]);
   const [costingById, setCostingById] = useState({});
+
+  const { costingUnit, convertCost, formatCost, getUnitLabel, getUnitName } = useCostingUnit();
 
   // Items
   const [items, setItems] = useState([
@@ -177,22 +180,19 @@ const AddSaleModal = ({ isOpen, onClose, onSave, initialSellFrom = 'Shop', initi
 
   if (!isOpen) return null;
 
-  // Format label for each stock arrival in dropdown
+  // Format label for each stock product in dropdown
   const getStockOptionLabel = (stk) => {
     const prodName = stk.productType || stk.productName;
     const size = stk.packetSizeGrams;
     const avail = stk.availablePackets;
-    const challanNo = (typeof stk.dispatchId === 'object' && stk.dispatchId?.dispatchId) 
-      ? stk.dispatchId.dispatchId 
-      : (stk.productionBatchId || '');
     const storeStr = stk.storeName ? ` [${stk.storeName}]` : '';
-    const dateStr = stk.receivedDate ? ` • ${new Date(stk.receivedDate).toLocaleDateString()}` : '';
 
+    const kgStr = stk.availableWeightKg ? ` (${stk.availableWeightKg} KG)` : '';
     if (sellFrom === 'Packaging Godown') {
-      return `${prodName} ${size}g · ${stk.stockBatchId || stk.productionBatchId || 'Batch'} · ${avail} pkts`;
+      return `${prodName} ${size}g · ${avail} theli${kgStr}`;
     }
 
-    return `${prodName} ${size}g · ${challanNo}${storeStr} · ${avail} pkts${dateStr}`;
+    return `${prodName} ${size}g${storeStr} · ${avail} theli${kgStr}`;
   };
 
   const handleStockSelect = (index, stockId, customStock = null) => {
@@ -226,7 +226,9 @@ const AddSaleModal = ({ isOpen, onClose, onSave, initialSellFrom = 'Shop', initi
 
     const name = stock.productType || stock.productName;
     const size = Number(stock.packetSizeGrams) || 100;
-    const maxAvail = Number(stock.availablePackets) || 0;
+    const maxAvailTheli = Number(stock.availablePackets) || 0;
+    const maxAvailKg = stock.availableWeightKg != null ? Number(stock.availableWeightKg) : (maxAvailTheli * size) / 1000;
+    const maxAvailGram = maxAvailKg * 1000;
 
     // Look up default rate in master settings
     const matchedSetting = productSettingsList.find(
@@ -238,26 +240,42 @@ const AddSaleModal = ({ isOpen, onClose, onSave, initialSellFrom = 'Shop', initi
 
     const packetsPerKg = 1000 / (size || 100);
     // Start with everything available in this stock; the user lowers it if selling less
-    const initialQty = maxAvail > 0 ? maxAvail : '';
+    const initialQty = maxAvailTheli > 0 ? maxAvailTheli : '';
     const challanNo = (typeof stock.dispatchId === 'object' && stock.dispatchId?.dispatchId) 
       ? stock.dispatchId.dispatchId 
       : (stock.productionBatchId || '');
 
+    const batchUnit = stock.costingUnit || costingById[String(stock.readyStockId || stock._id)]?.costing?.costingUnit || 'theli';
+
     setItems(prevItems => {
       const newItems = [...prevItems];
       const existingRate = newItems[index]?.sellingRate;
+      let calculatedDefaultRate = defaultRate;
+      if (defaultRate && batchUnit === 'kg') {
+        calculatedDefaultRate = Math.round(defaultRate * packetsPerKg * 100) / 100;
+      } else if (defaultRate && batchUnit === 'gram') {
+        calculatedDefaultRate = Math.round((defaultRate / (size || 100)) * 1000) / 1000;
+      }
+
       newItems[index] = {
         ...newItems[index],
         inventorySourceId: stock._id,
         batchSelection: 'MANUAL',
         productName: name,
         packetSizeGrams: size,
-        maxAvailableTheli: maxAvail,
+        maxAvailableTheli: maxAvailTheli,
+        maxAvailableKg: Number(maxAvailKg.toFixed(3)),
+        maxAvailableGram: Number(maxAvailGram.toFixed(1)),
         costPerPacket: stock.costPerPacket || 0,
+        costPerKg: stock.costPerKg || (size > 0 ? (stock.costPerPacket * (1000 / size)) : 0),
+        costPerGram: stock.costPerGram || ((stock.costPerKg || (stock.costPerPacket * (1000 / size))) / 1000),
         readyStockId: String(stock.readyStockId || stock._id),
         quantityTheli: initialQty,
         quantityKg: initialQty ? Number((initialQty / packetsPerKg).toFixed(2)) : '',
-        sellingRate: existingRate || defaultRate,
+        quantityGram: initialQty ? Number(((initialQty / packetsPerKg) * 1000).toFixed(0)) : '',
+        rateType: batchUnit,
+        inputMode: batchUnit === 'kg' ? 'kg' : (batchUnit === 'gram' ? 'gram' : 'theli'),
+        sellingRate: existingRate || calculatedDefaultRate,
         challanId: challanNo,
         productionBatchId: stock.productionBatchId || '',
         stockBatchId: stock.stockBatchId || '',
@@ -277,11 +295,16 @@ const AddSaleModal = ({ isOpen, onClose, onSave, initialSellFrom = 'Shop', initi
         batchSelection: 'MANUAL',
         quantityTheli: 1,
         quantityKg: '',
+        quantityGram: '',
         inputMode: 'theli',
         rateType: 'theli',
         sellingRate: '',
         costPerPacket: 0,
+        costPerKg: 0,
+        costPerGram: 0,
         maxAvailableTheli: 0,
+        maxAvailableKg: 0,
+        maxAvailableGram: 0,
         challanId: '',
         productionBatchId: '',
         stockBatchId: '',
@@ -290,7 +313,7 @@ const AddSaleModal = ({ isOpen, onClose, onSave, initialSellFrom = 'Shop', initi
     ]);
   };
 
-  // Convert quantity between theli and kg
+  // Convert quantity between theli, kg, and gram
   const handleQuantityChange = (index, value, mode) => {
     const newItems = [...items];
     const size = newItems[index].packetSizeGrams || 100;
@@ -299,13 +322,21 @@ const AddSaleModal = ({ isOpen, onClose, onSave, initialSellFrom = 'Shop', initi
     if (mode === 'theli') {
       const theli = value === '' ? '' : Number(value);
       newItems[index].quantityTheli = theli;
-      newItems[index].quantityKg = theli === '' ? '' : Number((theli / packetsPerKg).toFixed(2));
+      newItems[index].quantityKg = theli === '' ? '' : Number((theli / packetsPerKg).toFixed(3));
+      newItems[index].quantityGram = theli === '' ? '' : Number((theli * size).toFixed(1));
       newItems[index].inputMode = 'theli';
-    } else {
+    } else if (mode === 'kg') {
       const kg = value === '' ? '' : Number(value);
       newItems[index].quantityKg = kg;
-      newItems[index].quantityTheli = kg === '' ? '' : Math.round(kg * packetsPerKg);
+      newItems[index].quantityTheli = kg === '' ? '' : Number((kg * packetsPerKg).toFixed(2));
+      newItems[index].quantityGram = kg === '' ? '' : Number((kg * 1000).toFixed(1));
       newItems[index].inputMode = 'kg';
+    } else if (mode === 'gram') {
+      const gm = value === '' ? '' : Number(value);
+      newItems[index].quantityGram = gm;
+      newItems[index].quantityKg = gm === '' ? '' : Number((gm / 1000).toFixed(3));
+      newItems[index].quantityTheli = gm === '' ? '' : Number((gm / size).toFixed(2));
+      newItems[index].inputMode = 'gram';
     }
     setItems(newItems);
   };
@@ -318,6 +349,23 @@ const AddSaleModal = ({ isOpen, onClose, onSave, initialSellFrom = 'Shop', initi
 
   const handleRateTypeChange = (index, type) => {
     const newItems = [...items];
+    const prevType = newItems[index].rateType || newItems[index].inputMode || 'theli';
+    const rate = Number(newItems[index].sellingRate);
+    const grams = Number(newItems[index].packetSizeGrams) || 200;
+    const ppk = 1000 / grams;
+
+    if (rate > 0 && prevType !== type) {
+      let ratePerTheli = rate;
+      if (prevType === 'kg') ratePerTheli = rate / ppk;
+      else if (prevType === 'gram') ratePerTheli = rate * grams;
+
+      let converted = ratePerTheli;
+      if (type === 'kg') converted = ratePerTheli * ppk;
+      else if (type === 'gram') converted = ratePerTheli / grams;
+
+      newItems[index].sellingRate = Math.round(converted * 10000) / 10000;
+    }
+
     newItems[index].rateType = type;
     setItems(newItems);
   };
@@ -332,11 +380,16 @@ const AddSaleModal = ({ isOpen, onClose, onSave, initialSellFrom = 'Shop', initi
         batchSelection: 'MANUAL',
         quantityTheli: 1,
         quantityKg: '',
+        quantityGram: '',
         inputMode: 'theli',
         rateType: 'theli',
         sellingRate: '',
         costPerPacket: 0,
+        costPerKg: 0,
+        costPerGram: 0,
         maxAvailableTheli: 0,
+        maxAvailableKg: 0,
+        maxAvailableGram: 0,
         challanId: '',
         productionBatchId: '',
         stockBatchId: '',
@@ -352,38 +405,85 @@ const AddSaleModal = ({ isOpen, onClose, onSave, initialSellFrom = 'Shop', initi
 
   const money = (n) => (Number(n) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-  // Profit of one item, per theli and in total (rate per KG is converted to per theli)
+  // Profit of one item, per unit and in total
   const profitOf = (item) => {
-    const cost = Number(item.costPerPacket) || 0;
-    const rate = Number(item.sellingRate) || 0;
-    const ratePerTheli = item.rateType === 'kg' ? (rate * (Number(item.packetSizeGrams) || 0)) / 1000 : rate;
-    const perTheli = ratePerTheli - cost;
-    const qty = Number(item.quantityTheli) || 0;
-    return { cost, rate, ratePerTheli, perTheli, total: perTheli * qty, margin: ratePerTheli > 0 ? (perTheli / ratePerTheli) * 100 : 0 };
+    const pktGrams = Number(item.packetSizeGrams) || 0;
+    const curType = item.rateType || item.inputMode || 'theli';
+    const costPkt = Number(item.costPerPacket) || 0;
+    const costKg = Number(item.costPerKg) || (pktGrams > 0 ? (costPkt * 1000) / pktGrams : costPkt);
+    const costGram = Number(item.costPerGram) || (costKg / 1000);
+
+    const unitCost = curType === 'kg' ? costKg : curType === 'gram' ? costGram : costPkt;
+    const unitRate = Number(item.sellingRate) || 0;
+    const perUnit = unitRate - unitCost;
+
+    const amount = calculateItemAmount(item);
+    const cost = calculateItemCost(item);
+    const total = amount - cost;
+    const margin = amount > 0 ? (total / amount) * 100 : 0;
+
+    return { cost: unitCost, rate: unitRate, perUnit, total, margin };
   };
 
-  // Calculations
-  // Same maths as the server (saleController): KG = packets × packet size, never the typed / rounded KG,
-  // so the amount and profit shown here are exactly what gets saved
+  // Calculations: exact amounts according to selected selling unit and rate unit
   const calculateItemAmount = (item) => {
-    const numTheli = Number(item.quantityTheli) || 0;
     const rate = Number(item.sellingRate) || 0;
+    const pktGrams = Number(item.packetSizeGrams) || 0;
+    const mode = item.inputMode || 'theli';
+    const rateType = item.rateType || mode;
 
-    if (item.rateType === 'theli') {
-      return numTheli * rate;
+    let qtyInRateUnit = 0;
+    if (rateType === 'kg') {
+      if (mode === 'kg') qtyInRateUnit = Number(item.quantityKg) || 0;
+      else if (mode === 'gram') qtyInRateUnit = (Number(item.quantityGram) || 0) / 1000;
+      else qtyInRateUnit = ((Number(item.quantityTheli) || 0) * pktGrams) / 1000;
+    } else if (rateType === 'gram') {
+      if (mode === 'gram') qtyInRateUnit = Number(item.quantityGram) || 0;
+      else if (mode === 'kg') qtyInRateUnit = (Number(item.quantityKg) || 0) * 1000;
+      else qtyInRateUnit = (Number(item.quantityTheli) || 0) * pktGrams;
+    } else {
+      if (mode === 'theli') qtyInRateUnit = Number(item.quantityTheli) || 0;
+      else if (mode === 'kg') qtyInRateUnit = pktGrams > 0 ? ((Number(item.quantityKg) || 0) * 1000) / pktGrams : 0;
+      else qtyInRateUnit = pktGrams > 0 ? (Number(item.quantityGram) || 0) / pktGrams : 0;
     }
-    return ((numTheli * (Number(item.packetSizeGrams) || 0)) / 1000) * rate;
+    return Math.round(qtyInRateUnit * rate * 100) / 100;
+  };
+
+  const calculateItemCost = (item) => {
+    const mode = item.inputMode || 'theli';
+    const pktGrams = Number(item.packetSizeGrams) || 0;
+    const costPerPacket = Number(item.costPerPacket) || 0;
+    const costPerKg = Number(item.costPerKg) || (pktGrams > 0 ? (costPerPacket * 1000) / pktGrams : costPerPacket);
+    const costPerGram = Number(item.costPerGram) || (costPerKg / 1000);
+
+    if (mode === 'kg') {
+      return (Number(item.quantityKg) || 0) * costPerKg;
+    }
+    if (mode === 'gram') {
+      return (Number(item.quantityGram) || 0) * costPerGram;
+    }
+    return (Number(item.quantityTheli) || 0) * costPerPacket;
   };
 
   const subTotal = items.reduce((sum, item) => sum + calculateItemAmount(item), 0);
-  const totalTheli = items.reduce((sum, item) => sum + (Number(item.quantityTheli) || 0), 0);
-  const totalWeightKg = items.reduce((sum, item) => sum + ((Number(item.quantityTheli) || 0) * (Number(item.packetSizeGrams) || 0)) / 1000, 0);
+  const totalTheli = items.reduce((sum, item) => {
+    const mode = item.inputMode || 'theli';
+    const size = Number(item.packetSizeGrams) || 0;
+    if (mode === 'theli') return sum + (Number(item.quantityTheli) || 0);
+    if (mode === 'kg') return sum + (size > 0 ? ((Number(item.quantityKg) || 0) * 1000) / size : 0);
+    return sum + (size > 0 ? (Number(item.quantityGram) || 0) / size : 0);
+  }, 0);
+  const totalWeightKg = items.reduce((sum, item) => {
+    const mode = item.inputMode || 'theli';
+    const size = Number(item.packetSizeGrams) || 0;
+    if (mode === 'kg') return sum + (Number(item.quantityKg) || 0);
+    if (mode === 'gram') return sum + ((Number(item.quantityGram) || 0) / 1000);
+    return sum + (((Number(item.quantityTheli) || 0) * size) / 1000);
+  }, 0);
   const discountVal = Number(discount) || 0;
   const grandTotal = Math.max(0, subTotal - discountVal);
 
-  const totalCost = items.reduce((sum, item) => {
-    return sum + ((Number(item.quantityTheli) || 0) * (item.costPerPacket || 0));
-  }, 0);
+  const totalCost = items.reduce((sum, item) => sum + calculateItemCost(item), 0);
   const estimatedProfit = grandTotal - totalCost;
   const marginPct = grandTotal > 0 ? (estimatedProfit / grandTotal) * 100 : 0;
   // Money received now; the rest of the bill stays pending (udhar) and is collected later in Payment & Finance
@@ -404,15 +504,37 @@ const AddSaleModal = ({ isOpen, onClose, onSave, initialSellFrom = 'Shop', initi
         alert(`Please select a stock / challan item for Item #${i + 1}`);
         return;
       }
-      if (!itm.quantityTheli || itm.quantityTheli <= 0) {
-        alert(`Please enter a valid quantity for Item #${i + 1}`);
-        return;
+      const mode = itm.inputMode || 'theli';
+      if (mode === 'kg') {
+        if (!itm.quantityKg || Number(itm.quantityKg) <= 0) {
+          alert(`Please enter a valid KG quantity for Item #${i + 1}`);
+          return;
+        }
+        if (itm.maxAvailableKg > 0 && Number(itm.quantityKg) > itm.maxAvailableKg + 0.001) {
+          alert(`Item #${i + 1}: Requested ${itm.quantityKg} KG exceeds available stock of ${itm.maxAvailableKg} KG.`);
+          return;
+        }
+      } else if (mode === 'gram') {
+        if (!itm.quantityGram || Number(itm.quantityGram) <= 0) {
+          alert(`Please enter a valid Gram quantity for Item #${i + 1}`);
+          return;
+        }
+        if (itm.maxAvailableGram > 0 && Number(itm.quantityGram) > itm.maxAvailableGram + 0.1) {
+          alert(`Item #${i + 1}: Requested ${itm.quantityGram} g exceeds available stock of ${itm.maxAvailableGram} g.`);
+          return;
+        }
+      } else {
+        if (!itm.quantityTheli || Number(itm.quantityTheli) <= 0) {
+          alert(`Please enter a valid Theli quantity for Item #${i + 1}`);
+          return;
+        }
+        if (itm.maxAvailableTheli > 0 && Number(itm.quantityTheli) > itm.maxAvailableTheli) {
+          alert(`Item #${i + 1}: Requested ${itm.quantityTheli} theli exceeds available stock of ${itm.maxAvailableTheli} theli.`);
+          return;
+        }
       }
-      if (itm.quantityTheli > itm.maxAvailableTheli) {
-        alert(`Item #${i + 1}: Requested ${itm.quantityTheli} packets exceeds available stock of ${itm.maxAvailableTheli} packets.`);
-        return;
-      }
-      if (!itm.sellingRate || itm.sellingRate <= 0) {
+
+      if (!itm.sellingRate || Number(itm.sellingRate) <= 0) {
         alert(`Please enter a valid selling rate for Item #${i + 1}`);
         return;
       }
@@ -428,9 +550,9 @@ const AddSaleModal = ({ isOpen, onClose, onSave, initialSellFrom = 'Shop', initi
     // Selling below cost needs a confirmation
     const lossItems = items
       .map((itm, i) => ({ i, p: profitOf(itm) }))
-      .filter(({ p }) => p.cost > 0 && p.perTheli < -0.005);
+      .filter(({ p }) => p.cost > 0 && p.perUnit < -0.005);
     if (lossItems.length > 0) {
-      const lines = lossItems.map(({ i, p }) => `Item #${i + 1}: rate ₹${money(p.ratePerTheli)} is below cost ₹${money(p.cost)} (loss ₹${money(-p.total)})`).join('\n');
+      const lines = lossItems.map(({ i, p }) => `Item #${i + 1}: rate ₹${money(p.rate)} is below cost ₹${money(p.cost)} (loss ₹${money(-p.total)})`).join('\n');
       if (!window.confirm(`These items are being sold at a LOSS:\n\n${lines}\n\nSave the sale anyway?`)) return;
     } else if (grandTotal > 0 && estimatedProfit < 0) {
       if (!window.confirm(`After the ₹${money(discountVal)} discount this sale makes a LOSS of ₹${money(-estimatedProfit)}.\n\nSave the sale anyway?`)) return;
@@ -451,20 +573,43 @@ const AddSaleModal = ({ isOpen, onClose, onSave, initialSellFrom = 'Shop', initi
         discount: discountVal,
         notes,
         createdBy,
-        items: items.map(item => ({
-          productName: item.productName,
-          packetSizeGrams: item.packetSizeGrams,
-          quantityTheli: Number(item.quantityTheli),
-          weightKg: Number(item.quantityKg),
-          rateType: item.rateType,
-          sellingRate: Number(item.sellingRate),
-          batchSelection: 'MANUAL',
-          inventorySourceId: item.inventorySourceId || undefined,
-          productionBatchId: item.productionBatchId || undefined,
-          stockBatchId: item.stockBatchId || undefined,
-          challanId: item.challanId || undefined,
-          storeName: item.storeName || undefined
-        }))
+        items: items.map(item => {
+          const mode = item.inputMode || 'theli';
+          const size = Number(item.packetSizeGrams) || 0;
+          let qtyTheli = Number(item.quantityTheli) || 0;
+          let weightKg = 0;
+          let soldQty = 0;
+
+          if (mode === 'kg') {
+            weightKg = Number(item.quantityKg) || 0;
+            soldQty = weightKg;
+            qtyTheli = size > 0 ? (weightKg * 1000) / size : qtyTheli;
+          } else if (mode === 'gram') {
+            soldQty = Number(item.quantityGram) || 0;
+            weightKg = soldQty / 1000;
+            qtyTheli = size > 0 ? soldQty / size : qtyTheli;
+          } else {
+            soldQty = qtyTheli;
+            weightKg = size > 0 ? (qtyTheli * size) / 1000 : 0;
+          }
+
+          return {
+            productName: item.productName,
+            packetSizeGrams: size,
+            quantityTheli: qtyTheli,
+            weightKg,
+            soldUnit: mode,
+            soldQuantity: soldQty,
+            rateType: item.rateType || mode,
+            sellingRate: Number(item.sellingRate),
+            batchSelection: 'MANUAL',
+            inventorySourceId: item.inventorySourceId || undefined,
+            productionBatchId: item.productionBatchId || undefined,
+            stockBatchId: item.stockBatchId || undefined,
+            challanId: item.challanId || undefined,
+            storeName: item.storeName || undefined
+          };
+        })
       };
 
       await onSave(payload);
@@ -497,7 +642,7 @@ const AddSaleModal = ({ isOpen, onClose, onSave, initialSellFrom = 'Shop', initi
       onClose={onClose}
       size="xl"
       title="New Sale"
-      subtitle={fromGodown ? 'Sell packed stock directly from the packaging godown' : 'Sell packets from store ready stock'}
+      subtitle={fromGodown ? 'Sell packed stock directly from the packaging godown' : 'Sell ready stock from store'}
       onSubmit={handleSubmit}
       footer={
         <>
@@ -522,14 +667,14 @@ const AddSaleModal = ({ isOpen, onClose, onSave, initialSellFrom = 'Shop', initi
               <span className="pf-step-num">1</span>
               <div>
                 <h3 className="pf-step-title">Stock & Customer</h3>
-                <p className="pf-step-hint">Where the packets come from and who is buying</p>
+                <p className="pf-step-hint">Where the stock comes from and who is buying</p>
               </div>
             </div>
             <div className="pf-step-body">
               <div className="sl-source">
                 {[
-                  { key: 'Shop', label: 'Store Ready Stock', hint: 'Packets received at a store', Icon: Store },
-                  { key: 'Packaging Godown', label: 'Packaging Godown', hint: 'Packets straight from packing', Icon: Warehouse },
+                  { key: 'Shop', label: 'Store Ready Stock', hint: 'Stock received at a store', Icon: Store },
+                  { key: 'Packaging Godown', label: 'Packaging Godown', hint: 'Stock straight from packing', Icon: Warehouse },
                 ].map(({ key, label, hint, Icon }) => (
                   <button
                     key={key}
@@ -582,7 +727,7 @@ const AddSaleModal = ({ isOpen, onClose, onSave, initialSellFrom = 'Shop', initi
               <span className={`pf-step-num ${itemsDone ? 'done' : ''}`}>{itemsDone ? <Check size={15} /> : 2}</span>
               <div>
                 <h3 className="pf-step-title">Items</h3>
-                <p className="pf-step-hint">Pick the stock, enter packets and rate · default rate comes from Settings</p>
+                <p className="pf-step-hint">Pick the stock, enter quantity and rate · default rate comes from Settings</p>
               </div>
             </div>
             <div className="pf-step-body">
@@ -597,7 +742,11 @@ const AddSaleModal = ({ isOpen, onClose, onSave, initialSellFrom = 'Shop', initi
                 <>
                   {items.map((item, index) => {
                     const itemAmount = calculateItemAmount(item);
-                    const over = item.maxAvailableTheli > 0 && Number(item.quantityTheli) > item.maxAvailableTheli;
+                    const over = item.inputMode === 'kg'
+                      ? (item.maxAvailableKg > 0 && Number(item.quantityKg) > item.maxAvailableKg)
+                      : item.inputMode === 'gram'
+                      ? (item.maxAvailableGram > 0 && Number(item.quantityGram) > item.maxAvailableGram)
+                      : (item.maxAvailableTheli > 0 && Number(item.quantityTheli) > item.maxAvailableTheli);
                     return (
                       <div key={index} className={`sl-item ${over ? 'over' : ''}`}>
                         <div className="sl-item-head">
@@ -623,42 +772,159 @@ const AddSaleModal = ({ isOpen, onClose, onSave, initialSellFrom = 'Shop', initi
 
                         <div className="sl-item-grid">
                           <div className="form-group">
-                            <label className="form-label">
-                              Packets<span className="req">*</span>
-                              {item.maxAvailableTheli > 0 && <span className={`sl-avl ${over ? 'over' : ''}`}>{item.maxAvailableTheli} available</span>}
-                            </label>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                              <label className="form-label" style={{ margin: 0 }}>
+                                Quantity<span className="req">*</span>
+                              </label>
+                              <div style={{ display: 'inline-flex', gap: '2px', background: '#f1f5f9', borderRadius: '4px', padding: '2px', border: '1px solid #e2e8f0' }}>
+                                <button
+                                  type="button"
+                                  onClick={() => handleQuantityChange(index, item.quantityTheli, 'theli')}
+                                  style={{
+                                    border: 'none',
+                                    background: (item.inputMode || 'theli') === 'theli' ? '#fff' : 'transparent',
+                                    color: (item.inputMode || 'theli') === 'theli' ? '#d32f2f' : '#64748b',
+                                    fontWeight: 700,
+                                    fontSize: '10px',
+                                    padding: '2px 6px',
+                                    borderRadius: '3px',
+                                    cursor: 'pointer'
+                                  }}
+                                >Theli</button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    handleQuantityChange(index, item.quantityKg, 'kg');
+                                    if ((item.rateType || 'theli') === 'theli') handleRateTypeChange(index, 'kg');
+                                  }}
+                                  style={{
+                                    border: 'none',
+                                    background: item.inputMode === 'kg' ? '#fff' : 'transparent',
+                                    color: item.inputMode === 'kg' ? '#d32f2f' : '#64748b',
+                                    fontWeight: 700,
+                                    fontSize: '10px',
+                                    padding: '2px 6px',
+                                    borderRadius: '3px',
+                                    cursor: 'pointer'
+                                  }}
+                                >KG</button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    handleQuantityChange(index, item.quantityGram, 'gram');
+                                    if ((item.rateType || 'theli') === 'theli') handleRateTypeChange(index, 'gram');
+                                  }}
+                                  style={{
+                                    border: 'none',
+                                    background: item.inputMode === 'gram' ? '#fff' : 'transparent',
+                                    color: item.inputMode === 'gram' ? '#d32f2f' : '#64748b',
+                                    fontWeight: 700,
+                                    fontSize: '10px',
+                                    padding: '2px 6px',
+                                    borderRadius: '3px',
+                                    cursor: 'pointer'
+                                  }}
+                                >Gram</button>
+                              </div>
+                            </div>
                             <div className="input-affix" style={over ? { borderColor: 'var(--color-danger)' } : undefined}>
                               <input
                                 type="number"
-                                min="1"
-                                max={item.maxAvailableTheli || undefined}
+                                step="any"
+                                min="0.001"
                                 placeholder="0"
-                                value={item.quantityTheli}
-                                onChange={e => handleQuantityChange(index, e.target.value, 'theli')}
+                                value={item.inputMode === 'kg' ? item.quantityKg : item.inputMode === 'gram' ? item.quantityGram : item.quantityTheli}
+                                onChange={e => handleQuantityChange(index, e.target.value, item.inputMode || 'theli')}
                                 required
                               />
-                              <span className="affix">pkts</span>
+                              <span className="affix">{item.inputMode === 'kg' ? 'KG' : item.inputMode === 'gram' ? 'Gram' : 'theli'}</span>
                             </div>
                             <p className={`form-hint ${over ? 'text-danger' : ''}`}>
-                              {over ? `Only ${item.maxAvailableTheli} packets in this stock` : item.quantityKg ? `${item.quantityKg} KG` : ' '}
+                              {over
+                                ? `Only ${item.inputMode === 'kg' ? `${item.maxAvailableKg} KG` : item.inputMode === 'gram' ? `${item.maxAvailableGram} g` : `${item.maxAvailableTheli} theli`} in stock`
+                                : item.inputMode === 'kg'
+                                ? `${item.quantityTheli || 0} theli (${item.packetSizeGrams}g)`
+                                : item.inputMode === 'gram'
+                                ? `${item.quantityKg || 0} KG (${item.quantityTheli || 0} theli)`
+                                : `${item.quantityKg || 0} KG`}
                             </p>
                           </div>
                           <div className="form-group">
-                            <label className="form-label">Rate<span className="req">*</span></label>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                              <label className="form-label" style={{ margin: 0 }}>Rate<span className="req">*</span></label>
+                              <div style={{ display: 'inline-flex', gap: '2px', background: '#f1f5f9', borderRadius: '4px', padding: '2px', border: '1px solid #e2e8f0' }}>
+                                <button
+                                  type="button"
+                                  onClick={() => handleRateTypeChange(index, 'theli')}
+                                  style={{
+                                    border: 'none',
+                                    background: (item.rateType || 'theli') === 'theli' ? '#fff' : 'transparent',
+                                    color: (item.rateType || 'theli') === 'theli' ? '#d32f2f' : '#64748b',
+                                    fontWeight: 700,
+                                    fontSize: '10px',
+                                    padding: '2px 6px',
+                                    borderRadius: '3px',
+                                    cursor: 'pointer',
+                                    boxShadow: (item.rateType || 'theli') === 'theli' ? '0 1px 2px rgba(0,0,0,0.1)' : 'none'
+                                  }}
+                                >/ Theli</button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleRateTypeChange(index, 'kg')}
+                                  style={{
+                                    border: 'none',
+                                    background: item.rateType === 'kg' ? '#fff' : 'transparent',
+                                    color: item.rateType === 'kg' ? '#d32f2f' : '#64748b',
+                                    fontWeight: 700,
+                                    fontSize: '10px',
+                                    padding: '2px 6px',
+                                    borderRadius: '3px',
+                                    cursor: 'pointer',
+                                    boxShadow: item.rateType === 'kg' ? '0 1px 2px rgba(0,0,0,0.1)' : 'none'
+                                  }}
+                                >/ KG</button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleRateTypeChange(index, 'gram')}
+                                  style={{
+                                    border: 'none',
+                                    background: item.rateType === 'gram' ? '#fff' : 'transparent',
+                                    color: item.rateType === 'gram' ? '#d32f2f' : '#64748b',
+                                    fontWeight: 700,
+                                    fontSize: '10px',
+                                    padding: '2px 6px',
+                                    borderRadius: '3px',
+                                    cursor: 'pointer',
+                                    boxShadow: item.rateType === 'gram' ? '0 1px 2px rgba(0,0,0,0.1)' : 'none'
+                                  }}
+                                >/ Gram</button>
+                              </div>
+                            </div>
                             <div className="input-affix">
                               <span className="affix">₹</span>
                               <input
                                 type="number"
-                                step="0.01"
+                                step="any"
                                 min="0"
                                 placeholder="0.00"
                                 value={item.sellingRate}
                                 onChange={e => handleRateChange(index, e.target.value)}
                                 required
                               />
-                              <span className="affix">/ pkt</span>
+                              <span className="affix">
+                                {item.rateType === 'kg' ? '/ KG' : item.rateType === 'gram' ? '/ g' : '/ theli'}
+                              </span>
                             </div>
-                            <p className="form-hint">{item.costPerPacket ? `cost ₹${money(item.costPerPacket)} / pkt` : ' '}</p>
+                            {(() => {
+                              const grams = Number(item.packetSizeGrams) || 200;
+                              const curType = item.rateType || 'theli';
+                              const costVal = convertCost(item.costPerPacket, grams, curType);
+                              return item.costPerPacket ? (
+                                <p className="form-hint">
+                                  cost ₹{formatCost(costVal, curType)} {getUnitLabel(curType)}
+                                </p>
+                              ) : <p className="form-hint">&nbsp;</p>;
+                            })()}
                           </div>
                         </div>
 
@@ -666,14 +932,30 @@ const AddSaleModal = ({ isOpen, onClose, onSave, initialSellFrom = 'Shop', initi
                           const p = profitOf(item);
                           const c = costingById[item.readyStockId]?.costing;
                           const packTransport = c ? (Number(c.packagingCost) || 0) + (Number(c.transportCost) || 0) : 0;
+                          const grams = Number(item.packetSizeGrams) || 200;
+                          const curType = item.rateType || 'theli';
+                          const curUnitLabel = getUnitLabel(curType);
+
+                          const cRaw = convertCost(c?.rawCost, grams, curType);
+                          const cPack = convertCost(packTransport, grams, curType);
+                          const cOther = convertCost(c?.otherCost, grams, curType);
+                          const cWastage = convertCost(c?.wastageCost, grams, curType);
+                          const cTotal = convertCost(p.cost, grams, curType);
+                          const rateDisplay = Number(item.sellingRate) || 0;
+                          const profitPerUnit = curType === 'kg'
+                            ? (grams > 0 ? (p.perTheli * 1000) / grams : p.perTheli)
+                            : curType === 'gram'
+                            ? (grams > 0 ? p.perTheli / grams : p.perTheli)
+                            : p.perTheli;
+
                           return (
                             <>
                               {c && p.cost > 0 && (
                                 <p className="sl-cost-line">
-                                  Cost / theli: raw ₹{money(c.rawCost)} + pack & transport ₹{money(packTransport)}
-                                  {Number(c.otherCost) > 0 && ` + other ₹${money(c.otherCost)}`}
-                                  {Number(c.wastageCost) > 0 && ` + wastage ₹${money(c.wastageCost)}`}
-                                  {' '}= <strong>₹{money(p.cost)}</strong>
+                                  Cost {curUnitLabel}: raw ₹{formatCost(cRaw, curType)} + pack & transport ₹{formatCost(cPack, curType)}
+                                  {Number(c.otherCost) > 0 && ` + other ₹${formatCost(cOther, curType)}`}
+                                  {Number(c.wastageCost) > 0 && ` + wastage ₹${formatCost(cWastage, curType)}`}
+                                  {' '}= <strong>₹{formatCost(cTotal, curType)}</strong>
                                 </p>
                               )}
                               {p.cost <= 0 ? (
@@ -682,20 +964,20 @@ const AddSaleModal = ({ isOpen, onClose, onSave, initialSellFrom = 'Shop', initi
                                 </div>
                               ) : p.rate <= 0 ? (
                                 <div className="alert alert-info sl-msg">
-                                  Enter a rate above ₹{money(p.cost)} / theli to make a profit.
+                                  Enter a rate above ₹{formatCost(cTotal, curType)} {curUnitLabel} to make a profit.
                                 </div>
                               ) : p.perTheli < -0.005 ? (
                                 <div className="alert alert-error sl-msg">
-                                  <strong>Loss:</strong> rate ₹{money(p.ratePerTheli)} is ₹{money(-p.perTheli)} below the cost of ₹{money(p.cost)} per theli
-                                  {Number(item.quantityTheli) > 0 && ` · total loss ₹${money(-p.total)}`}. Minimum rate without loss: ₹{money(p.cost)}.
+                                  <strong>Loss:</strong> rate ₹{formatCost(rateDisplay, curType)} is ₹{formatCost(Math.abs(profitPerUnit), curType)} below the cost of ₹{formatCost(cTotal, curType)} {curUnitLabel}
+                                  {Number(item.quantityTheli) > 0 && ` · total loss ₹${money(-p.total)}`}. Minimum rate without loss: ₹{formatCost(cTotal, curType)}.
                                 </div>
                               ) : Math.abs(p.perTheli) <= 0.005 ? (
                                 <div className="alert alert-warning sl-msg">
-                                  No profit: the rate equals the cost of ₹{money(p.cost)} per theli.
+                                  No profit: the rate equals the cost of ₹{formatCost(cTotal, curType)} {curUnitLabel}.
                                 </div>
                               ) : (
                                 <div className="alert alert-success sl-msg">
-                                  <strong>Profit:</strong> ₹{money(p.perTheli)} per theli ({p.margin.toFixed(1)}%)
+                                  <strong>Profit:</strong> ₹{formatCost(profitPerUnit, curType)} {curUnitLabel} ({p.margin.toFixed(1)}%)
                                   {Number(item.quantityTheli) > 0 && ` · ₹${money(p.total)} on ${item.quantityTheli} theli`}
                                 </div>
                               )}
@@ -797,7 +1079,7 @@ const AddSaleModal = ({ isOpen, onClose, onSave, initialSellFrom = 'Shop', initi
           <div className="pf-summary-row"><span>Customer</span><span>{customerName.trim() || 'Walk-in Customer'}</span></div>
           <div className="pf-summary-row"><span>From</span><span>{fromGodown ? 'Packaging Godown' : 'Store Stock'}</span></div>
           <div className="pf-summary-row"><span>Items</span><span>{filledItems.length} of {items.length}</span></div>
-          <div className="pf-summary-row"><span>Packets</span><span>{totalTheli}</span></div>
+          <div className="pf-summary-row"><span>Total Theli</span><span>{totalTheli}</span></div>
           <div className="pf-summary-row"><span>Weight</span><span>{totalWeightKg.toFixed(2)} KG</span></div>
           <div className="pf-summary-row"><span>Subtotal</span><span>₹{money(subTotal)}</span></div>
           {discountVal > 0 && <div className="pf-summary-row"><span>Discount</span><span className="text-danger">− ₹{money(discountVal)}</span></div>}

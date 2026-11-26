@@ -46,7 +46,7 @@ const ViewSaleModal = ({ isOpen, onClose, sale }) => {
         </div>
         <div className="vs-stat">
           <p className="detail-label">Quantity</p>
-          <p className="vs-big">{fmtNum(sale.totalTheli)} <span>pkts</span></p>
+          <p className="vs-big">{fmtNum(sale.totalTheli)} <span>theli</span></p>
           <span className="cell-sub">{fmtNum(sale.totalWeightKg)} KG</span>
         </div>
         <div className="vs-stat">
@@ -84,28 +84,41 @@ const ViewSaleModal = ({ isOpen, onClose, sale }) => {
           <thead>
             <tr>
               <th>Product</th>
-              <th className="text-right">Packets</th>
+              <th className="text-right">Quantity</th>
               <th className="text-right">Rate</th>
               <th className="text-right">Amount</th>
               <th className="text-right">Profit</th>
             </tr>
           </thead>
           <tbody>
-            {(sale.items || []).map((itm, idx) => (
-              <tr key={idx}>
-                <td data-label="Product" className="cell-primary">
-                  {itm.productName} <span style={{ fontWeight: 500 }} className="text-muted">{itm.packetSizeGrams}g</span>
-                  <span className="cell-sub" style={{ fontWeight: 400 }}>{itm.challanId || itm.stockBatchId || itm.productionBatchId || '-'}{itm.storeName ? ` · ${itm.storeName}` : ''}</span>
-                </td>
-                <td data-label="Packets" className="text-right">
-                  <span className="fw-600">{fmtNum(itm.quantityTheli)}</span>
-                  <span className="cell-sub">{fmtNum(itm.weightKg)} KG</span>
-                </td>
-                <td data-label="Rate" className="text-right">₹{money(itm.sellingRate)} <span className="text-muted">/ {itm.rateType === 'kg' ? 'KG' : 'pkt'}</span></td>
-                <td data-label="Amount" className="text-right fw-600">₹{money(itm.itemAmount)}</td>
-                <td data-label="Profit" className={`text-right fw-600 ${itm.itemProfit >= 0 ? 'text-success' : 'text-danger'}`}>₹{money(itm.itemProfit)}</td>
-              </tr>
-            ))}
+            {(sale.items || []).map((itm, idx) => {
+              const unit = itm.soldUnit || itm.rateType || 'theli';
+              return (
+                <tr key={idx}>
+                  <td data-label="Product" className="cell-primary">
+                    {itm.productName} <span style={{ fontWeight: 500 }} className="text-muted">{itm.packetSizeGrams}g</span>
+                    <span className="cell-sub" style={{ fontWeight: 400 }}>{itm.challanId || itm.stockBatchId || itm.productionBatchId || '-'}{itm.storeName ? ` · ${itm.storeName}` : ''}</span>
+                  </td>
+                  <td data-label="Quantity" className="text-right">
+                    <span className="fw-600">
+                      {unit === 'kg'
+                        ? `${fmtNum(itm.soldQuantity || itm.weightKg)} KG`
+                        : unit === 'gram'
+                        ? `${fmtNum(itm.soldQuantity || ((itm.weightKg || 0) * 1000))} g`
+                        : `${fmtNum(itm.quantityTheli)} theli`}
+                    </span>
+                    <span className="cell-sub">
+                      {unit === 'theli'
+                        ? `${fmtNum(itm.weightKg)} KG`
+                        : `${fmtNum(itm.quantityTheli)} theli (${itm.packetSizeGrams}g)`}
+                    </span>
+                  </td>
+                  <td data-label="Rate" className="text-right">₹{money(itm.sellingRate)} <span className="text-muted">/ {itm.rateType === 'kg' ? 'KG' : itm.rateType === 'gram' ? 'g' : 'theli'}</span></td>
+                  <td data-label="Amount" className="text-right fw-600">₹{money(itm.itemAmount)}</td>
+                  <td data-label="Profit" className={`text-right fw-600 ${itm.itemProfit >= 0 ? 'text-success' : 'text-danger'}`}>₹{money(itm.itemProfit)}</td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

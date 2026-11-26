@@ -1,6 +1,10 @@
 /* Header of the waste limits card in Settings */
 .wl-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   flex-wrap: wrap;
+  gap: 12px;
 }
 
 .wl-title {
@@ -10,7 +14,7 @@
 
 .wl-actions {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 8px;
   flex-shrink: 0;
 }
@@ -29,6 +33,63 @@
     justify-content: center;
     padding-left: 8px;
     padding-right: 8px;
+  }
+}
+
+/* Waste Limits Table Responsive */
+.waste-limits-table {
+  width: 100%;
+}
+
+@media (max-width: 1024px) {
+  .waste-limits-table tbody {
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)) !important;
+    gap: 14px !important;
+  }
+  
+  .waste-limits-table tbody tr {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 12px !important;
+    padding: 16px !important;
+  }
+
+  .waste-limits-table td.cell-primary {
+    padding-bottom: 8px !important;
+    border-bottom: 1px solid var(--color-border);
+    margin-bottom: 4px;
+    width: 100% !important;
+  }
+
+  .waste-limits-table td:not(.cell-primary) {
+    display: flex !important;
+    flex-direction: row !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    gap: 10px !important;
+    padding: 0 !important;
+    border: none !important;
+    width: 100% !important;
+  }
+
+  .waste-limits-table td:not(.cell-primary)::before {
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    color: #64748b !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.04em !important;
+  }
+
+  .waste-limits-table .input-affix {
+    width: 120px !important;
+    max-width: 130px !important;
+    flex-shrink: 0 !important;
+  }
+}
+
+@media (max-width: 768px) {
+  .waste-limits-table tbody {
+    grid-template-columns: 1fr !important;
   }
 }
 

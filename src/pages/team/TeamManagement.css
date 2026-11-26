@@ -1,0 +1,1059 @@
+/* ==========================================================================
+   Modern & Clean Team & Payroll Management Styles
+   ========================================================================== */
+
+.team-page {
+  padding-bottom: 48px;
+}
+
+/* Elegant Segmented Slide / Tab Bar */
+.team-slide-nav {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  background: var(--color-surface-muted, #f8fafc);
+  border: 1px solid var(--color-border, #e2e8f0);
+  border-radius: 12px;
+  padding: 8px;
+  margin-bottom: 24px;
+}
+
+.team-slide-tab {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-text-secondary, #64748b);
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  text-align: left;
+  user-select: none;
+}
+
+.team-slide-tab:hover {
+  background: rgba(255, 255, 255, 0.8);
+  color: var(--color-text, #1e293b);
+  transform: translateY(-1px);
+}
+
+.team-slide-tab.active {
+  background: #ffffff;
+  color: var(--color-text, #0f172a);
+  border-color: rgba(220, 38, 38, 0.2);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.team-tab-icon-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  background: var(--color-surface-muted, #f1f5f9);
+  color: var(--color-text-secondary, #64748b);
+  flex-shrink: 0;
+  transition: all 0.2s ease;
+}
+
+.team-slide-tab.active .team-tab-icon-box {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+.team-tab-titles {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.team-tab-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: inherit;
+  line-height: 1.25;
+}
+
+.team-tab-sub {
+  font-size: 12px;
+  color: var(--color-text-muted, #94a3b8);
+  margin-top: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.team-slide-tab.active .team-tab-sub {
+  color: var(--color-text-secondary, #475569);
+}
+
+/* Sub-View Navigation Pills */
+.team-sub-nav {
+  display: inline-flex;
+  background: var(--color-surface-muted, #f1f5f9);
+  padding: 4px;
+  border-radius: 8px;
+  border: 1px solid var(--color-border, #e2e8f0);
+  gap: 4px;
+}
+
+.team-sub-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 16px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--color-text-secondary, #64748b);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.team-sub-nav-btn:hover {
+  color: var(--color-text, #1e293b);
+}
+
+.team-sub-nav-btn.active {
+  background: #ffffff;
+  color: var(--color-primary, #dc2626);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+/* ==========================================================================
+   Modern Table Design System for Team & Payroll Management
+   ========================================================================== */
+
+.team-table-card {
+  background: #ffffff;
+  border: 1px solid var(--color-border, #e2e8f0);
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), 0 1px 2px rgba(15, 23, 42, 0.02);
+  overflow: hidden;
+  margin-top: 16px;
+}
+
+.team-table-card-header {
+  padding: 16px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  background: #ffffff;
+  border-bottom: 1px solid var(--color-border, #e2e8f0);
+}
+
+.team-table-card-body {
+  padding: 0;
+}
+
+.team-table-responsive {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.team-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13.5px;
+}
+
+.team-table thead {
+  background: #f8fafc;
+}
+
+.team-table thead th {
+  padding: 13px 18px;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #475569;
+  border-bottom: 1px solid #e2e8f0;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.team-table tbody tr {
+  border-bottom: 1px solid #f1f5f9;
+  transition: all 0.15s ease;
+}
+
+.team-table tbody tr:hover {
+  background-color: #f8fafc;
+}
+
+.team-table tbody tr:last-child {
+  border-bottom: none;
+}
+
+.team-table tbody td {
+  padding: 14px 18px;
+  color: #1e293b;
+  vertical-align: middle;
+  font-size: 13.5px;
+}
+
+/* Staff Member Cell with Avatar */
+.team-member-cell {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.team-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%);
+  color: #dc2626;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 14px;
+  flex-shrink: 0;
+  box-shadow: 0 1px 3px rgba(220, 38, 38, 0.15);
+  border: 1px solid rgba(220, 38, 38, 0.1);
+}
+
+.team-avatar-alt {
+  background: linear-gradient(135deg, #e0f2fe 0%, #bae6fd 100%);
+  color: #0369a1;
+  border-color: rgba(3, 105, 161, 0.15);
+}
+
+.team-member-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.team-member-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.3;
+}
+
+.team-member-sub {
+  font-size: 12px;
+  color: #64748b;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.team-tag-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  background: #f1f5f9;
+  color: #475569;
+  white-space: nowrap;
+}
+
+/* Status Pill Buttons in Attendance Row */
+.att-status-group {
+  display: inline-flex;
+  gap: 4px;
+  background: #f1f5f9;
+  padding: 4px;
+  border-radius: 9px;
+  border: 1px solid #e2e8f0;
+}
+
+.att-pill-btn {
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: #ffffff;
+  color: #64748b;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  line-height: 1.2;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+}
+
+.att-pill-btn:hover {
+  background: #ffffff;
+  color: #1e293b;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.06);
+}
+
+.att-pill-btn.active-present {
+  background: #10b981;
+  color: #ffffff;
+  border-color: #059669;
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgba(16, 185, 129, 0.3);
+}
+
+.att-pill-btn.active-half {
+  background: #f59e0b;
+  color: #ffffff;
+  border-color: #d97706;
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgba(245, 158, 11, 0.3);
+}
+
+.att-pill-btn.active-absent {
+  background: #ef4444;
+  color: #ffffff;
+  border-color: #dc2626;
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgba(239, 68, 68, 0.3);
+}
+
+.att-pill-btn.active-leave {
+  background: #0284c7;
+  color: #ffffff;
+  border-color: #0369a1;
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgba(2, 132, 199, 0.3);
+}
+
+/* Custom Overtime Input with unit */
+.att-ot-container {
+  display: inline-flex;
+  align-items: center;
+  position: relative;
+  width: 90px;
+}
+
+.att-ot-container input {
+  width: 100%;
+  padding: 6px 8px;
+  padding-right: 28px;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  font-size: 13px;
+  outline: none;
+  background: #ffffff;
+}
+
+.att-ot-container input:focus {
+  border-color: #dc2626;
+  box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.1);
+}
+
+.att-ot-unit {
+  position: absolute;
+  right: 8px;
+  font-size: 11px;
+  color: #94a3b8;
+  pointer-events: none;
+  font-weight: 600;
+}
+
+/* Styled notes field */
+.att-notes-input {
+  width: 100%;
+  max-width: 220px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  font-size: 13px;
+  outline: none;
+  background: #ffffff;
+  transition: all 0.15s ease;
+}
+
+.att-notes-input:focus {
+  border-color: #dc2626;
+  box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.1);
+  max-width: 300px;
+}
+
+/* Table Metric Pill */
+.team-metric-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.team-metric-pill.pending {
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+
+.team-metric-pill.success {
+  background: #ecfdf5;
+  color: #047857;
+  border: 1px solid #a7f3d0;
+}
+
+.team-metric-pill.neutral {
+  background: #f8fafc;
+  color: #334155;
+  border: 1px solid #e2e8f0;
+}
+
+.team-metric-pill.warning {
+  background: #fffbeb;
+  color: #b45309;
+  border: 1px solid #fde68a;
+}
+
+.team-metric-pill.info {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+}
+
+/* Action button in table */
+.team-table-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.team-table-btn:hover {
+  background: #f8fafc;
+  border-color: #94a3b8;
+  color: #0f172a;
+  transform: translateY(-1px);
+}
+
+.team-table-btn.primary {
+  background: #dc2626;
+  color: #ffffff;
+  border-color: #b91c1c;
+}
+
+.team-table-btn.primary:hover {
+  background: #b91c1c;
+  color: #ffffff;
+}
+
+/* Empty table state */
+.team-table-empty {
+  padding: 48px 24px;
+  text-align: center;
+  color: #64748b;
+}
+
+.team-table-empty-icon {
+  margin: 0 auto 12px;
+  opacity: 0.4;
+  display: block;
+}
+
+/* Month Statement Card in Report */
+.statement-card {
+  border: 1px solid var(--color-border, #e2e8f0);
+  border-radius: 10px;
+  background: var(--color-surface, #ffffff);
+  margin-bottom: 20px;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.statement-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  background: #f8fafc;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--color-border, #e2e8f0);
+}
+
+.statement-card-body {
+  padding: 16px 18px;
+}
+
+.statement-balance-box {
+  background: #fffbeb;
+  border: 1px solid #fef3c7;
+  border-left: 4px solid #f59e0b;
+  border-radius: 8px;
+  padding: 12px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+/* ==========================================================================
+   Attendance Calendar & Interactive Dropdown Styles
+   ========================================================================== */
+
+/* Status Dropdown in Table Row */
+.att-status-select-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.att-status-select {
+  appearance: none;
+  -webkit-appearance: none;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 6px 30px 6px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1e293b;
+  cursor: pointer;
+  outline: none;
+  transition: all 0.15s ease;
+  min-width: 140px;
+}
+
+.att-status-select:focus {
+  border-color: #dc2626;
+  box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.1);
+}
+
+.att-status-select.status-present {
+  background-color: #ecfdf5;
+  color: #047857;
+  border-color: #a7f3d0;
+}
+
+.att-status-select.status-half {
+  background-color: #fffbeb;
+  color: #b45309;
+  border-color: #fde68a;
+}
+
+.att-status-select.status-absent {
+  background-color: #fef2f2;
+  color: #b91c1c;
+  border-color: #fecaca;
+}
+
+.att-status-select.status-leave {
+  background-color: #f0f9ff;
+  color: #0369a1;
+  border-color: #bae6fd;
+}
+
+.att-status-select-chevron {
+  position: absolute;
+  right: 10px;
+  pointer-events: none;
+  color: #64748b;
+}
+
+/* Calendar Modal Grid Styles */
+.att-cal-header-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.att-cal-summary-pills {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.att-cal-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  color: #334155;
+}
+
+.att-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 8px;
+}
+
+.att-cal-weekday {
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 8px 4px;
+}
+
+.att-cal-day-box {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  min-height: 70px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  user-select: none;
+  position: relative;
+}
+
+.att-cal-day-box:hover {
+  background: #f8fafc;
+  border-color: #94a3b8;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.06);
+}
+
+.att-cal-day-box.is-today {
+  border: 2px solid #dc2626;
+  background: #fff8f8;
+}
+
+.att-cal-day-box.is-empty {
+  opacity: 0.3;
+  pointer-events: none;
+  border-style: dashed;
+  background: #fafafa;
+}
+
+.att-cal-day-num {
+  font-size: 12px;
+  font-weight: 700;
+  color: #475569;
+  align-self: flex-start;
+}
+
+.att-cal-day-box.is-today .att-cal-day-num {
+  color: #dc2626;
+}
+
+/* Big Capital Letter Badges */
+.badge-letter {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  font-weight: 800;
+  color: #ffffff;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.12);
+  margin: 4px 0;
+  transition: transform 0.15s ease;
+}
+
+.badge-letter:hover {
+  transform: scale(1.1);
+}
+
+.badge-letter.letter-P {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+}
+
+.badge-letter.letter-H {
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+}
+
+.badge-letter.letter-A {
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+}
+
+.badge-letter.letter-L {
+  background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+}
+
+.badge-letter.letter-empty {
+  background: #f1f5f9;
+  color: #cbd5e1;
+  font-size: 12px;
+  box-shadow: none;
+  border: 1px dashed #cbd5e1;
+}
+
+.att-cal-ot-tag {
+  font-size: 10px;
+  font-weight: 700;
+  color: #d97706;
+  background: #fffbeb;
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+/* Animations */
+.team-tab-content {
+  animation: tabFadeIn 0.2s ease-out;
+}
+
+@keyframes tabFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Print Styles */
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+  #printable-report, #printable-report * {
+    visibility: visible !important;
+  }
+  #printable-report {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    margin: 0;
+    padding: 16px;
+    background: #ffffff;
+    color: #000000;
+  }
+  .no-print {
+    display: none !important;
+  }
+}
+
+/* ==========================================================================
+   Professional Action Buttons & Icons
+   ========================================================================== */
+.action-btn-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.action-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.08);
+}
+
+.action-btn:active {
+  transform: translateY(0);
+}
+
+/* Edit: Professional crisp indigo/blue */
+.action-btn.edit {
+  background: #eff6ff;
+  color: #2563eb;
+  border-color: #bfdbfe;
+}
+
+.action-btn.edit:hover {
+  background: #2563eb;
+  color: #ffffff;
+  border-color: #2563eb;
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.25);
+}
+
+/* Delete: Professional alert soft rose */
+.action-btn.delete {
+  background: #fef2f2;
+  color: #dc2626;
+  border-color: #fecaca;
+}
+
+.action-btn.delete:hover {
+  background: #dc2626;
+  color: #ffffff;
+  border-color: #dc2626;
+  box-shadow: 0 3px 10px rgba(220, 38, 38, 0.25);
+}
+
+/* Universal fallback for .btn-icon */
+.btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #475569;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-icon:hover {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #0f172a;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+}
+
+/* ==========================================================================
+   Responsive Card Transformation for sm and md Screens (<= 1024px)
+   ========================================================================== */
+@media (max-width: 1024px) {
+  .team-slide-nav {
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 10px;
+    padding: 6px;
+  }
+
+  .team-slide-tab {
+    padding: 10px 14px;
+    gap: 10px;
+  }
+
+  .team-tab-icon-box {
+    width: 36px;
+    height: 36px;
+  }
+
+  .team-table-card {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    overflow: visible;
+  }
+
+  .team-table-card-header {
+    background: #ffffff;
+    border: 1px solid var(--color-border, #e2e8f0);
+    border-radius: 12px;
+    margin-bottom: 14px;
+    padding: 14px 16px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  }
+
+  .team-table-responsive {
+    overflow: visible;
+  }
+
+  .team-table {
+    display: block;
+    width: 100%;
+    border: none;
+  }
+
+  .team-table thead {
+    display: none;
+  }
+
+  .team-table tbody {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 14px;
+    width: 100%;
+  }
+
+  .team-table tbody tr {
+    display: flex;
+    flex-direction: column;
+    background: #ffffff;
+    border: 1px solid var(--color-border, #e2e8f0);
+    border-radius: 12px;
+    padding: 16px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    gap: 10px;
+    position: relative;
+    transition: all 0.15s ease;
+  }
+
+  .team-table tbody tr:hover {
+    background-color: #ffffff;
+    border-color: rgba(220, 38, 38, 0.3);
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+  }
+
+  .team-table tbody td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 7px 0;
+    border-bottom: 1px dashed #f1f5f9;
+    font-size: 13.5px;
+    text-align: right;
+  }
+
+  .team-table tbody td:last-child {
+    border-bottom: none;
+  }
+
+  .team-table td::before {
+    content: attr(data-label);
+    font-size: 11px;
+    font-weight: 700;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    text-align: left;
+    margin-right: 12px;
+    flex-shrink: 0;
+  }
+
+  .team-table td:not([data-label])::before,
+  .team-table td[data-label=""]::before {
+    display: none;
+  }
+
+  /* Index cell (hidden on cards) */
+  .team-table td.team-card-index-cell {
+    display: none;
+  }
+
+  /* Card Header Cell (Staff info) */
+  .team-table td.team-card-header-cell {
+    order: -10;
+    display: flex;
+    justify-content: flex-start;
+    align-items: center;
+    padding: 0 0 12px 0;
+    border-bottom: 1px solid #e2e8f0;
+    margin-bottom: 2px;
+    text-align: left;
+  }
+  .team-table td.team-card-header-cell::before {
+    display: none;
+  }
+  .team-table td.team-card-header-cell .team-member-cell {
+    width: 100%;
+  }
+
+  /* Attendance Dropdown + Badge Cell */
+  .team-table td.team-card-attendance-cell {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px 0;
+  }
+  .team-table td.team-card-attendance-cell::before {
+    margin-bottom: 2px;
+  }
+  .team-table td.team-card-attendance-cell > div {
+    width: 100%;
+  }
+
+  /* Status Cell */
+  .team-table td.team-card-status-cell {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  /* Overtime cell */
+  .team-table td.team-card-ot-cell {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  /* Action Buttons Cell at Card Footer */
+  .team-table td.team-card-actions-cell {
+    order: 100;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    padding-top: 12px;
+    margin-top: 4px;
+    border-top: 1px solid #f1f5f9;
+    border-bottom: none;
+  }
+  .team-table td.team-card-actions-cell::before {
+    display: none;
+  }
+  .team-table td.team-card-actions-cell .action-btn-group {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  /* Empty state rows span full width */
+  .team-table tbody tr:has(.team-table-empty) {
+    grid-column: 1 / -1;
+    display: block;
+    border: 1px dashed #cbd5e1;
+    background: #f8fafc;
+  }
+  .team-table td.team-table-empty {
+    display: block;
+    text-align: center;
+    padding: 32px 16px;
+    border: none;
+  }
+  .team-table td.team-table-empty::before {
+    display: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .team-table tbody {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .team-slide-nav {
+    grid-template-columns: 1fr;
+  }
+  .team-table-card-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  .team-table-card-header > div {
+    width: 100% !important;
+    flex-wrap: wrap;
+  }
+}
+
+

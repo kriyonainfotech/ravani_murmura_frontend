@@ -427,8 +427,8 @@ const PackagingList = () => {
                           <button className="icon-btn download" onClick={() => generateSendChallanPDF(req)} title="Download Send Challan">
                             <Download size={16} />
                           </button>
-                          {!isPackagingUser && isSuperAdmin() && (
-                            <button className="icon-btn delete" onClick={() => handleDelete(req._id)} title="Delete Request">
+                          {(pending || !isPackagingUser) && (
+                            <button className="icon-btn delete" onClick={() => handleDelete(req._id)} title="Delete / Cancel Request">
                               <Trash2 size={16} />
                             </button>
                           )}

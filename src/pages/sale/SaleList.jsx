@@ -221,10 +221,10 @@ const SaleList = () => {
     const sent = Number(receiveDispatch.packetsToDispatch) || 0;
     const got = Number(receivedPackets);
     if (receivedPackets === '' || !Number.isInteger(got) || got < 0 || got > sent) {
-      alert(`Received packets must be a whole number between 0 and ${sent}`);
+      alert(`Received theli must be a whole number between 0 and ${sent}`);
       return;
     }
-    const err = splitError({ expected: sent, actual: got, value: receiveLoss, mode: 'gap', unit: 'pkts', integer: true });
+    const err = splitError({ expected: sent, actual: got, value: receiveLoss, mode: 'gap', unit: 'theli', integer: true });
     if (err) {
       alert(err);
       return;
@@ -295,7 +295,7 @@ const SaleList = () => {
         <div className="kpi-card" style={{ '--kpi-color': 'var(--color-success)' }}>
           <span className="kpi-icon"><Package size={18} /></span>
           <p className="kpi-label">In Store</p>
-          <p className="kpi-value">{fmtNum(totalStorePackets)} <span>pkts</span></p>
+          <p className="kpi-value">{fmtNum(totalStorePackets)} <span>theli</span></p>
           <p className="kpi-meta">{totalStoreWeightKg.toFixed(2)} KG ready to sell</p>
         </div>
         <div className="kpi-card" style={{ '--kpi-color': 'var(--color-warning)' }}>
@@ -308,7 +308,7 @@ const SaleList = () => {
           <span className="kpi-icon"><TrendingUp size={18} /></span>
           <p className="kpi-label">Total Revenue</p>
           <p className="kpi-value">₹{fmtNum(Math.round(stats.totalRevenue || 0))}</p>
-          <p className="kpi-meta">{fmtNum(stats.totalSalesCount)} bills · {fmtNum(stats.totalTheliSold)} pkts sold</p>
+          <p className="kpi-meta">{fmtNum(stats.totalSalesCount)} bills · {fmtNum(stats.totalTheliSold)} theli sold</p>
         </div>
         <div className="kpi-card" style={{ '--kpi-color': '#2a78d6' }}>
           <span className="kpi-icon"><CheckCircle size={18} /></span>
@@ -351,7 +351,7 @@ const SaleList = () => {
               ) : shopStocks.length === 0 ? (
                 <tr>
                   <td colSpan={storeColCount} className="cell-empty">
-                    No stock in store yet. When the packaging unit dispatches packets, they appear here.
+                    No stock in store yet. When the packaging unit dispatches stock, it appears here.
                   </td>
                 </tr>
               ) : (
@@ -375,7 +375,7 @@ const SaleList = () => {
                       <td data-label="Available" className="cell-full">
                         <div className="sb-stock">
                           <div className="sb-stock-top">
-                            <span><strong>{fmtNum(avail)}</strong> pkts</span>
+                            <span><strong>{fmtNum(avail)}</strong> theli</span>
                             <span className="text-muted">of {fmtNum(received)}</span>
                           </div>
                           <span className="sb-meter"><span className={pct <= 20 ? 'low' : 'ok'} style={{ width: `${pct}%` }} /></span>
@@ -532,9 +532,17 @@ const SaleList = () => {
                         {sale.customerMobile && <span className="cell-sub">+91 {sale.customerMobile}</span>}
                       </td>
                       <td data-label="Items" className="cell-full">
-                        <span><span className="fw-600">{fmtNum(sale.totalTheli)} pkts</span> <span className="text-muted">· {fmtNum(sale.totalWeightKg)} KG</span></span>
+                        <span><span className="fw-600">{fmtNum(sale.totalTheli)} theli</span> <span className="text-muted">· {fmtNum(sale.totalWeightKg)} KG</span></span>
                         <span className="cell-sub">
-                          {sale.items?.map(i => `${i.productName} ${i.packetSizeGrams ? `${i.packetSizeGrams}g ` : ''}× ${i.quantityTheli}`).join(', ')}
+                          {sale.items?.map(i => {
+                            const u = i.soldUnit || i.rateType || 'theli';
+                            const qStr = u === 'kg'
+                              ? `${i.soldQuantity || i.weightKg} KG`
+                              : u === 'gram'
+                              ? `${i.soldQuantity || ((i.weightKg || 0) * 1000)} g`
+                              : `${i.quantityTheli} theli`;
+                            return `${i.productName} (${qStr})`;
+                          }).join(', ')}
                         </span>
                       </td>
                       <td data-label="Sold From">
@@ -624,7 +632,7 @@ const SaleList = () => {
             </div>
             <div className="form-grid">
               <div className="form-group" style={{ marginBottom: 0 }}>
-                <label className="form-label">Available Packets<span className="req">*</span></label>
+                <label className="form-label">Available Theli<span className="req">*</span></label>
                 <div className="input-affix">
                   <input
                     type="number"
@@ -639,7 +647,7 @@ const SaleList = () => {
                     }}
                     required
                   />
-                  <span className="affix">pkts</span>
+                  <span className="affix">theli</span>
                 </div>
               </div>
               <div className="form-group" style={{ marginBottom: 0 }}>
@@ -648,7 +656,7 @@ const SaleList = () => {
                   <input type="number" step="0.01" min="0" value={editWeight} onChange={e => setEditWeight(e.target.value)} required />
                   <span className="affix">KG</span>
                 </div>
-                {editSizeG > 0 && <p className="form-hint">Auto-filled from packets × {editSizeG}g</p>}
+                {editSizeG > 0 && <p className="form-hint">Auto-filled from theli × {editSizeG}g</p>}
               </div>
             </div>
           </>
@@ -659,7 +667,7 @@ const SaleList = () => {
       <Modal
         isOpen={!!receiveDispatch}
         title="Receive Dispatch"
-        subtitle="Stage 5 · Store Receive — count the packets that arrived"
+        subtitle="Stage 5 · Store Receive — count the theli that arrived"
         size="lg"
         onClose={() => setReceiveDispatch(null)}
         onSubmit={handleConfirmReceived}
@@ -684,18 +692,18 @@ const SaleList = () => {
                 <p className="detail-value">{receiveDispatch.productType} ({receiveDispatch.packetSizeGrams}g)</p>
               </div>
               <div>
-                <p className="detail-label">Packets Sent</p>
-                <p className="detail-value">{fmtNum(receiveDispatch.packetsToDispatch)} pkts</p>
+                <p className="detail-label">Theli Sent</p>
+                <p className="detail-value">{fmtNum(receiveDispatch.packetsToDispatch)} theli</p>
               </div>
             </div>
             <div className="form-group">
-              <label className="form-label">Good Packets Received<span className="req">*</span></label>
+              <label className="form-label">Good Theli Received<span className="req">*</span></label>
               <div className="input-affix">
                 <input
                   type="number" min="0" step="1" max={receiveDispatch.packetsToDispatch}
                   value={receivedPackets} onChange={e => setReceivedPackets(e.target.value)} required autoFocus
                 />
-                <span className="affix">pkts</span>
+                <span className="affix">theli</span>
               </div>
             </div>
             {receivedPackets !== '' && (
@@ -706,7 +714,7 @@ const SaleList = () => {
                 title="Sent vs Received"
                 expected={Number(receiveDispatch.packetsToDispatch) || 0}
                 actual={Number(receivedPackets) || 0}
-                unit="pkts"
+                unit="theli"
                 integer
                 value={receiveLoss}
                 onChange={setReceiveLoss}

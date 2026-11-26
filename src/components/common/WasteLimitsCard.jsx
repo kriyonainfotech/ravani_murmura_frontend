@@ -80,7 +80,7 @@ const WasteLimitsCard = () => {
           <span className="form-label" style={{ margin: 0 }}>Require admin approval when a limit is crossed</span>
         </label>
         <div className="table-card" style={{ marginBottom: 0 }}>
-          <table className="data-table">
+          <table className="data-table waste-limits-table">
             <thead>
               <tr>
                 <th>Stage</th>

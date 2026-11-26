@@ -7,6 +7,7 @@ import {
 import PageHeader from '../../../components/common/PageHeader';
 import WeekBarChart from '../../../components/common/WeekBarChart';
 import { Kpi, Panel } from '../../../components/common/DashboardParts';
+import { useCostingUnit, COSTING_UNITS } from '../../../context/CostingUnitContext';
 import '../../Dashboard.css';
 
 const fmtNum = (n) => (Number(n) || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
@@ -22,6 +23,8 @@ const PackagingHome = () => {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [pkgCostUnit, setPkgCostUnit] = useState('theli');
+  const { convertCost, formatCost, getUnitLabel, getUnitName } = useCostingUnit();
 
   const fetchDashboard = async () => {
     setLoading(true);
@@ -58,8 +61,13 @@ const PackagingHome = () => {
     if (idle > 0 && freeKg > 0) {
       todo.push({ key: 'start', icon: Play, color: '', text: `${idle} machine${idle !== 1 ? 's' : ''} free`, sub: `${fmtNum(freeKg)} KG raw material waiting`, to: '/packaging/machine', btn: 'Start' });
     }
-    if (data.ready.packets > 0) {
-      todo.push({ key: 'send', icon: Truck, color: '', text: `${fmtNum(data.ready.packets)} packets ready`, sub: 'Send to a store', to: '/packaging/dispatch', btn: 'Send' });
+    if (data.ready.packets > 0 || data.ready.weightKg > 0) {
+      const readyTxt = pkgCostUnit === COSTING_UNITS.KG
+        ? `${fmtNum(data.ready.weightKg)} KG ready`
+        : pkgCostUnit === COSTING_UNITS.GRAM
+        ? `${fmtNum(data.ready.weightKg * 1000)} GM ready`
+        : `${fmtNum(data.ready.packets)} theli ready`;
+      todo.push({ key: 'send', icon: Truck, color: '', text: readyTxt, sub: 'Send to a store', to: '/packaging/dispatch', btn: 'Send' });
     }
   }
 
@@ -98,24 +106,50 @@ const PackagingHome = () => {
             )}
           </div>
 
-          <div className="kpi-grid dash-kpis cols-4">
-            <Kpi color="#eb6834" icon={Inbox} label="Requests to Receive" value={data.incoming.count}
-              meta={data.incoming.count > 0 ? `${fmtNum(data.incoming.kg)} KG · ${fmtNum(data.incoming.rolls)} rolls on the way` : 'Nothing on the way'} to="/packaging/requests" />
-            <Kpi color="#0f9d8a" icon={Warehouse} label="Raw in Godown" value={fmtNum(data.godown.rawKg)} unit="KG"
-              meta={`${fmtNum(data.godown.inMachineKg)} KG loaded on machines`} to="/packaging/godown" />
-            <Kpi color="#2a78d6" icon={Disc3} label="Rolls in Godown" value={fmtNum(data.godown.rolls)}
-              meta={`${data.godown.batches} batch${data.godown.batches !== 1 ? 'es' : ''} in godown`} to="/packaging/godown" />
-            <Kpi color="var(--color-warning)" icon={Settings2} label="Machines Running" value={data.machines.running} unit={`/ ${data.machines.total}`}
-              meta={data.machines.paused > 0 ? `${data.machines.paused} paused` : 'none paused'} to="/packaging/machine" />
-            <Kpi color="var(--color-primary)" icon={Package} label="Packed Today" value={fmtNum(data.today.theli)} unit="theli"
-              meta={`${fmtNum(data.today.readyKg)} KG · ${data.today.runs} run${data.today.runs !== 1 ? 's' : ''}`} />
-            <Kpi color="var(--color-success)" icon={PackageCheck} label="Ready Stock" value={fmtNum(data.ready.packets)} unit="theli"
-              meta={`${fmtNum(data.ready.weightKg)} KG ready to dispatch`} to="/packaging/ready" />
-            <Kpi color="#7c5cd6" icon={Truck} label="Dispatched Today" value={fmtNum(data.dispatch.todayPackets)} unit="theli"
-              meta={`${data.dispatch.todayCount} challan${data.dispatch.todayCount !== 1 ? 's' : ''}`} to="/packaging/dispatch" />
-            <Kpi color={data.month.wastagePct > 5 ? 'var(--color-danger)' : '#64748b'} icon={AlertTriangle} label="Wastage · Month" value={fmtNum(data.month.wastageKg)} unit="KG"
-              meta={data.month.rawKg > 0 ? `${fmtNum(data.month.wastagePct)}% of ${fmtNum(data.month.rawKg)} KG raw used` : 'No runs this month'} />
-          </div>
+          {(() => {
+            const todayTheli = data.today.theli || 0;
+            const todayKg = data.today.readyKg || 0;
+            const readyTheli = data.ready.packets || 0;
+            const readyKg = data.ready.weightKg || 0;
+
+            let todayVal = fmtNum(todayTheli);
+            let todayUnit = 'theli';
+            let readyVal = fmtNum(readyTheli);
+            let readyUnit = 'theli';
+
+            if (pkgCostUnit === COSTING_UNITS.KG) {
+              todayVal = fmtNum(todayKg);
+              todayUnit = 'KG';
+              readyVal = fmtNum(readyKg);
+              readyUnit = 'KG';
+            } else if (pkgCostUnit === COSTING_UNITS.GRAM) {
+              todayVal = fmtNum(todayKg * 1000);
+              todayUnit = 'g';
+              readyVal = fmtNum(readyKg * 1000);
+              readyUnit = 'g';
+            }
+
+            return (
+              <div className="kpi-grid dash-kpis cols-4">
+                <Kpi color="#eb6834" icon={Inbox} label="Requests to Receive" value={data.incoming.count}
+                  meta={data.incoming.count > 0 ? `${fmtNum(data.incoming.kg)} KG · ${fmtNum(data.incoming.rolls)} rolls on the way` : 'Nothing on the way'} to="/packaging/requests" />
+                <Kpi color="#0f9d8a" icon={Warehouse} label="Raw in Godown" value={fmtNum(data.godown.rawKg)} unit="KG"
+                  meta={`${fmtNum(data.godown.inMachineKg)} KG loaded on machines`} to="/packaging/godown" />
+                <Kpi color="#2a78d6" icon={Disc3} label="Rolls in Godown" value={fmtNum(data.godown.rolls)}
+                  meta={`${data.godown.batches} batch${data.godown.batches !== 1 ? 'es' : ''} in godown`} to="/packaging/godown" />
+                <Kpi color="var(--color-warning)" icon={Settings2} label="Machines Running" value={data.machines.running} unit={`/ ${data.machines.total}`}
+                  meta={data.machines.paused > 0 ? `${data.machines.paused} paused` : 'none paused'} to="/packaging/machine" />
+                <Kpi color="var(--color-primary)" icon={Package} label="Packed Today" value={todayVal} unit={todayUnit}
+                  meta={`${fmtNum(data.today.readyKg)} KG · ${data.today.runs} run${data.today.runs !== 1 ? 's' : ''}`} />
+                <Kpi color="var(--color-success)" icon={PackageCheck} label="Ready Stock" value={readyVal} unit={readyUnit}
+                  meta={`${fmtNum(data.ready.weightKg)} KG ready to dispatch`} to="/packaging/ready" />
+                <Kpi color="#7c5cd6" icon={Truck} label="Dispatched Today" value={fmtNum(data.dispatch.todayPackets)} unit="theli"
+                  meta={`${data.dispatch.todayCount} challan${data.dispatch.todayCount !== 1 ? 's' : ''}`} to="/packaging/dispatch" />
+                <Kpi color={data.month.wastagePct > 5 ? 'var(--color-danger)' : '#64748b'} icon={AlertTriangle} label="Wastage · Month" value={fmtNum(data.month.wastageKg)} unit="KG"
+                  meta={data.month.rawKg > 0 ? `${fmtNum(data.month.wastagePct)}% of ${fmtNum(data.month.rawKg)} KG raw used` : 'No runs this month'} />
+              </div>
+            );
+          })()}
 
           <div className="dash-grid">
             <Panel title="Packed · last 7 days" className="dash-span-2" action={<span className="dash-head-meta">{fmtNum(weekTotal)} theli</span>}>

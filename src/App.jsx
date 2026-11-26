@@ -1,6 +1,7 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import './App.css';
+import { CostingUnitProvider } from './context/CostingUnitContext';
 
 // Layout
 import MainLayout from './components/layout/MainLayout';
@@ -9,6 +10,7 @@ import MainLayout from './components/layout/MainLayout';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import MasterTracking from './pages/MasterTracking';
+import ProductList from './pages/product/ProductList';
 import PurchaseList from './pages/purchase/PurchaseList';
 import StockList from './pages/stock/StockList';
 import StoreList from './pages/store/StoreList';
@@ -23,6 +25,8 @@ import SaleList from './pages/sale/SaleList';
 import PaymentFinance from './pages/finance/PaymentFinance';
 import WasteDifference from './pages/loss/WasteDifference';
 import AuditLog from './pages/AuditLog';
+import TeamManagement from './pages/team/TeamManagement';
+import DriverManagement from './pages/driver/DriverManagement';
 
 // Protected Route Component
 const ProtectedRoute = ({ children, allowedRoles }) => {
@@ -49,7 +53,8 @@ const ProtectedRoute = ({ children, allowedRoles }) => {
 
 function App() {
   return (
-    <Router>
+    <CostingUnitProvider>
+      <Router>
       <Routes>
         <Route path="/" element={<Navigate to="/dashboard" replace />} />
         
@@ -76,6 +81,15 @@ function App() {
             element={
               <ProtectedRoute allowedRoles={['super_admin', 'store']}>
                 <MasterTracking />
+              </ProtectedRoute>
+            } 
+          />
+
+          <Route 
+            path="/products" 
+            element={
+              <ProtectedRoute allowedRoles={['super_admin', 'store']}>
+                <ProductList />
               </ProtectedRoute>
             } 
           />
@@ -135,6 +149,24 @@ function App() {
           />
 
           <Route 
+            path="/team" 
+            element={
+              <ProtectedRoute allowedRoles={['super_admin']}>
+                <TeamManagement />
+              </ProtectedRoute>
+            } 
+          />
+
+          <Route 
+            path="/drivers" 
+            element={
+              <ProtectedRoute allowedRoles={['super_admin', 'store']}>
+                <DriverManagement />
+              </ProtectedRoute>
+            } 
+          />
+
+          <Route 
             path="/settings" 
             element={
               <ProtectedRoute allowedRoles={['super_admin']}>
@@ -179,6 +211,7 @@ function App() {
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     </Router>
+    </CostingUnitProvider>
   );
 }
 

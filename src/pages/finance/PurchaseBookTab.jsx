@@ -89,6 +89,11 @@ const PurchaseBookTab = ({ range, refreshKey, onChanged }) => {
                 <tr key={b._id}>
                   <td data-label="Bill" className="cell-primary">
                     {b.billNo}
+                    {b.billNumber && (
+                      <span className="cell-sub" style={{ fontWeight: 500, color: 'var(--color-primary, #e11d48)' }}>
+                        Bill: {b.billNumber}
+                      </span>
+                    )}
                     <span className="cell-sub" style={{ fontWeight: 400 }}>{fmtDate(b.date)}</span>
                   </td>
                   <td data-label="Supplier">

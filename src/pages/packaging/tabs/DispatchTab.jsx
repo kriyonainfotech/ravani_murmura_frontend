@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import axios from 'axios';
 import {
   Truck, ShoppingBag, Download, Edit, Trash2, Eye, Plus, PackageCheck, Clock, IndianRupee, Send, Check, Store } from 'lucide-react';
@@ -16,6 +16,12 @@ import { useLossConfig } from '../../../utils/lossSplit';
 import { isSuperAdmin } from '../../../utils/sessionGuard';
 import PhotoPicker from '../../../components/common/PhotoPicker';
 
+const fmtNum = (n) => {
+  const v = Number(n) || 0;
+  return Number.isInteger(v) ? v.toLocaleString('en-IN') : v.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+};
+const fmtDate = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '-');
+
 const DispatchTab = () => {
   // 'store_dispatch' or 'direct_sale'
   const [activeTab, setActiveTab] = useState('store_dispatch');
@@ -28,6 +34,7 @@ const DispatchTab = () => {
   const [isSubmittingDispatch, setIsSubmittingDispatch] = useState(false);
 
   // Form State
+  const [challanNumber, setChallanNumber] = useState('');
   const [readyStockId, setReadyStockId] = useState('');
   const [packetsToDispatch, setPacketsToDispatch] = useState('');
   const [destinationStore, setDestinationStore] = useState('');
@@ -36,6 +43,9 @@ const DispatchTab = () => {
   const [driverName, setDriverName] = useState('');
   const [driverMobileNumber, setDriverMobileNumber] = useState('');
   const [tempoNumberPlate, setTempoNumberPlate] = useState('');
+  const [selectedDriverId, setSelectedDriverId] = useState(null);
+  const [driverRatePerKg, setDriverRatePerKg] = useState('');
+  const [driverRateUnit, setDriverRateUnit] = useState('rupee');
   // Packets found damaged / missing while loading: one number and one reason
   const [showLoss, setShowLoss] = useState(false);
   const [lostPackets, setLostPackets] = useState('');
@@ -52,11 +62,14 @@ const DispatchTab = () => {
   // Edit State
   const [showEditModal, setShowEditModal] = useState(false);
   const [editDispatch, setEditDispatch] = useState(null);
+  const [editChallanNumber, setEditChallanNumber] = useState('');
   const [editPackets, setEditPackets] = useState('');
   const [editWeight, setEditWeight] = useState('');
+  const [editWeightUnit, setEditWeightUnit] = useState('KG');
 
   // Direct Sale State
   const [directSales, setDirectSales] = useState([]);
+  const [registeredDrivers, setRegisteredDrivers] = useState([]);
   const [showSaleModal, setShowSaleModal] = useState(false);
   const [viewSale, setViewSale] = useState(null);
 
@@ -65,7 +78,17 @@ const DispatchTab = () => {
     fetchReadyStock();
     fetchStores();
     fetchDirectSales();
+    fetchDrivers();
   }, []);
+
+  const fetchDrivers = async () => {
+    try {
+      const res = await axios.get(`${import.meta.env.VITE_API_URL}/drivers`);
+      if (Array.isArray(res.data)) setRegisteredDrivers(res.data);
+    } catch (err) {
+      console.error(err);
+    }
+  };
 
   const fetchDispatches = async () => {
     try {
@@ -104,9 +127,15 @@ const DispatchTab = () => {
   };
 
   const selectedStockObj = readyStock.find(s => s._id === readyStockId);
+  const pSize = Number(selectedStockObj?.packetSizeGrams) || (selectedStockObj?.costing?.packetsPerKg ? 1000 / selectedStockObj.costing.packetsPerKg : 200);
   const calculatedWeightKg = selectedStockObj && packetsToDispatch
-    ? ((Number(packetsToDispatch) * selectedStockObj.packetSizeGrams) / 1000).toFixed(2)
+    ? ((Number(packetsToDispatch) * pSize) / 1000).toFixed(2)
     : 0;
+  const numWeightKg = Number(calculatedWeightKg) || 0;
+  const numRate = Number(driverRatePerKg) || 0;
+  const calculatedFreight = driverRateUnit === 'paise'
+    ? Math.round((numWeightKg * numRate / 100) * 100) / 100
+    : Math.round((numWeightKg * numRate) * 100) / 100;
 
   const handleDispatch = async (e) => {
     e.preventDefault();
@@ -148,15 +177,26 @@ const DispatchTab = () => {
 
     setIsSubmittingDispatch(true);
     try {
+      const numWeightKg = Number(calculatedWeightKg) || 0;
+      const numRate = Number(driverRatePerKg) || 0;
+      const calculatedFreight = driverRateUnit === 'paise'
+        ? Math.round((numWeightKg * numRate / 100) * 100) / 100
+        : Math.round((numWeightKg * numRate) * 100) / 100;
+
       await axios.post(`${import.meta.env.VITE_API_URL}/dispatch`, {
+        dispatchId: challanNumber ? challanNumber.trim() : undefined,
         readyStockId,
         packetsToDispatch: Number(packetsToDispatch),
         destinationStore,
         destinationAddress,
         fromAddress,
+        driverId: selectedDriverId || undefined,
         driverName,
         driverMobileNumber,
         tempoNumberPlate,
+        driverRatePerKg: numRate,
+        driverRateUnit,
+        driverFreightTotal: calculatedFreight,
         preparedBy: 'Packaging User',
         // Damaged / missing packets are saved as wastage with one reason
         dispatchLoss: dLost > 0 ? {
@@ -176,48 +216,148 @@ const DispatchTab = () => {
     }
   };
 
-  const uniqueDriversList = [];
-  const seenDrivers = new Set();
-  for (let d of dispatches) {
-    if (d.driverName && !seenDrivers.has(d.driverName)) {
-      seenDrivers.add(d.driverName);
-      uniqueDriversList.push({
-        name: d.driverName,
-        mobile: d.driverMobileNumber || '',
-        tempo: d.tempoNumberPlate || ''
+  const driverDropdownOptions = useMemo(() => {
+    const list = [];
+    const seen = new Set();
+
+    // 1. Registered drivers from Driver Management (with tempo/vehicle number and default rate)
+    registeredDrivers.forEach(d => {
+      const k = (d.name || '').trim().toLowerCase();
+      if (!k) return;
+      seen.add(k);
+      const vehicle = d.vehicleNumber ? `${d.vehicleNumber}` : (d.vehicleType || 'Tempo');
+      const rLabel = d.defaultRatePerKg ? ` · ${d.rateUnit === 'paise' ? `${d.defaultRatePerKg}p` : `₹${d.defaultRatePerKg}`}/KG` : '';
+      list.push({
+        label: `${d.name} (${vehicle}${rLabel})`,
+        value: d.name,
+        driver: d
       });
+    });
+
+    // 2. Previously used dispatches (in case any was entered manually)
+    dispatches.forEach(d => {
+      const k = (d.driverName || '').trim().toLowerCase();
+      if (k && !seen.has(k)) {
+        seen.add(k);
+        const t = d.tempoNumberPlate ? ` (${d.tempoNumberPlate})` : '';
+        list.push({
+          label: `${d.driverName}${t}`,
+          value: d.driverName,
+          mobile: d.driverMobileNumber || '',
+          tempo: d.tempoNumberPlate || '',
+          ratePerKg: d.driverRatePerKg,
+          rateUnit: d.driverRateUnit
+        });
+      }
+    });
+
+    return list;
+  }, [registeredDrivers, dispatches]);
+
+  const handleDriverSelect = (opt) => {
+    const val = opt?.value || opt?.label || '';
+    setDriverName(val);
+    const d = opt?.driver || registeredDrivers.find(x =>
+      (x.name || '').toLowerCase() === val.toLowerCase() ||
+      (x._id && x._id === opt?.value)
+    );
+    if (d) {
+      setSelectedDriverId(d._id);
+      setDriverName(d.name);
+      setDriverMobileNumber(d.phone || '');
+      setTempoNumberPlate(d.vehicleNumber || '');
+      if (d.defaultRatePerKg != null && d.defaultRatePerKg !== '') {
+        setDriverRatePerKg(String(d.defaultRatePerKg));
+      }
+      if (d.rateUnit) {
+        setDriverRateUnit(d.rateUnit);
+      }
+    } else {
+      setSelectedDriverId(null);
+      if (opt?.mobile) setDriverMobileNumber(opt.mobile);
+      if (opt?.tempo) setTempoNumberPlate(opt.tempo);
+      if (opt?.ratePerKg != null && opt.ratePerKg > 0) setDriverRatePerKg(String(opt.ratePerKg));
+      if (opt?.rateUnit) setDriverRateUnit(opt.rateUnit);
     }
-  }
+  };
+
+  const handleAddDriver = (newDriver) => {
+    const clean = (newDriver || '').trim();
+    const d = registeredDrivers.find(x =>
+      clean.toLowerCase() === (x.name || '').toLowerCase() ||
+      clean.toLowerCase().startsWith((x.name || '').toLowerCase())
+    );
+    if (d) {
+      setSelectedDriverId(d._id);
+      setDriverName(d.name);
+      setDriverMobileNumber(d.phone || '');
+      setTempoNumberPlate(d.vehicleNumber || '');
+      if (d.defaultRatePerKg != null && d.defaultRatePerKg !== '') {
+        setDriverRatePerKg(String(d.defaultRatePerKg));
+      }
+      if (d.rateUnit) {
+        setDriverRateUnit(d.rateUnit);
+      }
+      return;
+    }
+    setDriverName(clean);
+    setSelectedDriverId(null);
+  };
+
+  const handleStoreSelect = (e) => {
+    const selectedName = e.target.value;
+    setDestinationStore(selectedName);
+    const matchedStore = stores.find(s => s.name?.toLowerCase() === selectedName.toLowerCase());
+    if (matchedStore && matchedStore.address && !destinationAddress) {
+      setDestinationAddress(matchedStore.address);
+    }
+  };
 
   const handleEditClick = (d) => {
     setEditDispatch(d);
+    setEditChallanNumber(d.dispatchId || '');
     setEditPackets(d.packetsDispatched || d.packetsToDispatch || 0);
     setEditWeight(d.weightDispatched || d.weightToDispatchKg || 0);
+    setEditWeightUnit('KG');
     setShowEditModal(true);
+  };
+
+  const handleWeightUnitToggle = (unit) => {
+    if (unit === editWeightUnit) return;
+    setEditWeightUnit(unit);
+    if (editWeight !== '') {
+      const num = Number(editWeight);
+      if (!isNaN(num)) {
+        const converted = unit === 'GM' ? Number((num * 1000).toFixed(4)) : Number((num / 1000).toFixed(4));
+        setEditWeight(String(converted));
+      }
+    }
   };
 
   const handleEditSubmit = async (e) => {
     e.preventDefault();
     try {
+      const weightKg = editWeightUnit === 'GM' ? Number(editWeight) / 1000 : Number(editWeight);
       await axios.put(`${import.meta.env.VITE_API_URL}/dispatch/${editDispatch._id}`, {
+        dispatchId: editChallanNumber ? editChallanNumber.trim() : undefined,
         packetsDispatched: Number(editPackets),
-        weightDispatched: Number(editWeight)
+        weightDispatched: weightKg
       });
       setShowEditModal(false);
       fetchDispatches();
     } catch (err) {
-      alert('Error updating dispatch');
+      alert(err.response?.data?.message || 'Error updating dispatch');
     }
   };
 
   const handleDeleteDispatch = async (id) => {
-    if (!window.confirm('Are you sure you want to delete this dispatch?')) return;
+    if (!window.confirm('Are you sure you want to delete this dispatch? Ready stock will be restored.')) return;
     try {
       await axios.delete(`${import.meta.env.VITE_API_URL}/dispatch/${id}`);
       fetchDispatches();
       fetchReadyStock();
     } catch (err) {
-      alert('Error deleting dispatch');
+      alert(err.response?.data?.message || 'Error deleting dispatch');
     }
   };
 
@@ -228,42 +368,32 @@ const DispatchTab = () => {
       fetchDirectSales();
       fetchReadyStock();
     } catch (err) {
-      alert('Error deleting sale');
+      alert(err.response?.data?.message || 'Error deleting sale');
     }
   };
 
-  const handleDriverChange = (e) => {
-    const val = e.target.value;
-    setDriverName(val);
-    // Picking a driver brings his own mobile and tempo
-    const matched = uniqueDriversList.find(d => d.name === val);
-    if (matched) {
-      if (matched.mobile) setDriverMobileNumber(matched.mobile);
-      if (matched.tempo) setTempoNumberPlate(matched.tempo);
-    }
-  };
-
-  const handleStoreSelect = (e) => {
-    const selectedName = e.target.value;
-    setDestinationStore(selectedName);
-  };
-
-  const readyStockOptions = readyStock.map(s => ({
-    label: `${s.productType} ${s.packetSizeGrams}g · ${s.stockBatchId || s.productionBatchId} · ${s.availablePackets} pkts available`,
-    value: s._id
-  }));
-  const storeOptions = stores.map(st => ({ label: `${st.name} (${st.mobileNumber})`, value: st.name }));
-  const driverOptions = uniqueDriversList.map(d => ({ label: d.name, value: d.name }));
+  const readyStockOptions = readyStock.map(s => {
+    const ppk = s.costing?.packetsPerKg || (s.packetSizeGrams > 0 ? 1000 / s.packetSizeGrams : 5);
+    const pkts = Number(s.availablePackets) > 0 ? Number(s.availablePackets) : Math.floor((Number(s.availableWeightKg) || 0) * ppk);
+    const sizePart = (s.packetSizeGrams && s.packetSizeGrams !== 1000) ? ` (${s.packetSizeGrams}g)` : (ppk > 0 ? ` (${Math.round(1000 / ppk)}g)` : '');
+    return {
+      label: `${s.productType}${sizePart} · ${fmtNum(pkts)} theli available (${fmtNum(s.availableWeightKg)} KG)`,
+      value: s._id
+    };
+  });
+  const storeOptions = [
+    { label: 'Super Admin', value: 'Super Admin' },
+    ...stores
+      .filter(st => (st.name || '').trim().toLowerCase() !== 'super admin')
+      .map(st => ({
+        label: st.mobileNumber ? `${st.name} (${st.mobileNumber})` : st.name,
+        value: st.name
+      }))
+  ];
 
   // A dispatch counts as received once the store confirms it
   const isReceived = (d) => !!(d && (d.isReceivedAtShop || String(d.status).toUpperCase() === 'RECEIVED'));
 
-  // ---- summary numbers ----
-  const fmtNum = (n) => {
-    const v = Number(n) || 0;
-    return Number.isInteger(v) ? v.toLocaleString('en-IN') : v.toLocaleString('en-IN', { maximumFractionDigits: 2 });
-  };
-  const fmtDate = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '-');
   const stats = {
     dispatches: dispatches.length,
     packetsSent: dispatches.reduce((a, d) => a + (Number(d.packetsToDispatch) || 0), 0),
@@ -274,10 +404,19 @@ const DispatchTab = () => {
     profit: directSales.reduce((a, s) => a + (Number(s.totalProfit) || 0), 0),
     pending: directSales.filter(s => s.paymentStatus !== 'Paid').length,
   };
-  const readyPackets = readyStock.reduce((a, s) => a + (Number(s.availablePackets) || 0), 0);
+  const readyPackets = readyStock.reduce((a, s) => {
+    const ppk = s.costing?.packetsPerKg || (s.packetSizeGrams > 0 ? 1000 / s.packetSizeGrams : 5);
+    const pkts = Number(s.availablePackets) > 0 ? Number(s.availablePackets) : Math.floor((Number(s.availableWeightKg) || 0) * ppk);
+    return a + pkts;
+  }, 0);
 
   // ---- new dispatch preview ----
-  const dAvail = Number(selectedStockObj?.availablePackets) || 0;
+  const sPpk = selectedStockObj?.costing?.packetsPerKg || (selectedStockObj?.packetSizeGrams > 0 ? 1000 / selectedStockObj.packetSizeGrams : 5);
+  const dAvail = selectedStockObj
+    ? (Number(selectedStockObj.availablePackets) > 0
+        ? Number(selectedStockObj.availablePackets)
+        : Math.floor((Number(selectedStockObj.availableWeightKg) || 0) * sPpk))
+    : 0;
   const dQty = Number(packetsToDispatch) || 0;
   const dLost = showLoss ? Math.max(0, Number(lostPackets) || 0) : 0;
   const dTaken = dQty + dLost;
@@ -287,26 +426,48 @@ const DispatchTab = () => {
   const chooseBatch = (id) => {
     setReadyStockId(id);
     const s = readyStock.find(x => x._id === id);
-    setPacketsToDispatch(s ? String(Math.max(0, (Number(s.availablePackets) || 0) - dLost)) : '');
+    if (s) {
+      const ppk = s.costing?.packetsPerKg || (s.packetSizeGrams > 0 ? 1000 / s.packetSizeGrams : 5);
+      const avail = Number(s.availablePackets) > 0 ? Number(s.availablePackets) : Math.floor((Number(s.availableWeightKg) || 0) * ppk);
+      setPacketsToDispatch(String(Math.max(0, avail - dLost)));
+    } else {
+      setPacketsToDispatch('');
+    }
   };
 
   // Store, address and tempo start blank: a pre-filled value looks like someone already entered it
-  const openDispatch = () => {
-    const first = readyStock.find(s => Number(s.availablePackets) > 0);
+  const openDispatch = async () => {
+    const first = readyStock.find(s => Number(s.availablePackets) > 0 || Number(s.availableWeightKg) > 0);
     setReadyStockId(first ? first._id : '');
-    setPacketsToDispatch(first ? String(first.availablePackets) : '');
+    if (first) {
+      const ppk = first.costing?.packetsPerKg || (first.packetSizeGrams > 0 ? 1000 / first.packetSizeGrams : 5);
+      const avail = Number(first.availablePackets) > 0 ? Number(first.availablePackets) : Math.floor((Number(first.availableWeightKg) || 0) * ppk);
+      setPacketsToDispatch(String(avail));
+    } else {
+      setPacketsToDispatch('');
+    }
     setDestinationStore('');
     setDestinationAddress('');
     setFromAddress('');
+    setSelectedDriverId(null);
     setDriverName('');
     setDriverMobileNumber('');
     setTempoNumberPlate('');
+    setDriverRatePerKg('');
+    setDriverRateUnit('rupee');
     setShowLoss(false);
     setLostPackets('');
     setLostReason('');
     setLostNote('');
     setLostPhoto('');
-    setShowTransport(false);
+    setShowTransport(true);
+    fetchDrivers();
+    try {
+      const res = await axios.get(`${import.meta.env.VITE_API_URL}/dispatch/next-challan-id`);
+      setChallanNumber(res.data?.nextChallanId || 'CH-1');
+    } catch {
+      setChallanNumber('CH-1');
+    }
     setShowDispatchModal(true);
   };
 
@@ -322,7 +483,10 @@ const DispatchTab = () => {
   const editSizeG = Number(editDispatch?.packetSizeGrams) || 0;
   const handleEditPackets = (val) => {
     setEditPackets(val);
-    if (editSizeG && val !== '') setEditWeight(Math.round(Number(val) * editSizeG) / 1000);
+    if (editSizeG && val !== '') {
+      const kg = Math.round(Number(val) * editSizeG) / 1000;
+      setEditWeight(editWeightUnit === 'GM' ? String(Number((kg * 1000).toFixed(4))) : String(kg));
+    }
   };
 
   // Pagination (10 rows per page; back to page 1 when filters change)
@@ -331,7 +495,7 @@ const DispatchTab = () => {
 
   return (
     <main className="page">
-      <PageHeader title="Send" subtitle="Send ready packets to a store, or sell from here">
+      <PageHeader title="Send" subtitle="Send ready stock to a store, or sell from here">
         {activeTab === 'store_dispatch' ? (
           <button onClick={openDispatch} className="btn-primary">
             <Send size={16} /> Send to Store
@@ -347,13 +511,13 @@ const DispatchTab = () => {
         <div className="kpi-card" style={{ '--kpi-color': 'var(--color-success)' }}>
           <span className="kpi-icon"><PackageCheck size={18} /></span>
           <p className="kpi-label">Ready to Send</p>
-          <p className="kpi-value">{fmtNum(readyPackets)} <span>pkts</span></p>
+          <p className="kpi-value">{fmtNum(readyPackets)} <span>theli</span></p>
           <p className="kpi-meta">{readyStock.length} batch{readyStock.length !== 1 ? 'es' : ''} in ready stock</p>
         </div>
         <div className="kpi-card" style={{ '--kpi-color': '#2a78d6' }}>
           <span className="kpi-icon"><Truck size={18} /></span>
           <p className="kpi-label">Sent to Stores</p>
-          <p className="kpi-value">{fmtNum(stats.packetsSent)} <span>pkts</span></p>
+          <p className="kpi-value">{fmtNum(stats.packetsSent)} <span>theli</span></p>
           <p className="kpi-meta">{stats.dispatches} challan{stats.dispatches !== 1 ? 's' : ''} · {fmtNum(stats.kgSent)} KG</p>
         </div>
         <div className="kpi-card" style={{ '--kpi-color': 'var(--color-warning)' }}>
@@ -388,7 +552,7 @@ const DispatchTab = () => {
               <tr>
                 <th>Challan</th>
                 <th>Product</th>
-                <th>Packets</th>
+                <th>Theli / Qty</th>
                 <th>Store</th>
                 <th>Transport</th>
                 <th>Status</th>
@@ -406,8 +570,8 @@ const DispatchTab = () => {
                     <span className="fw-600">{d.productType}</span> <span className="text-muted">({d.packetSizeGrams}g)</span>
                     <span className="cell-sub">Batch: {d.stockBatchId || d.productionBatchId || 'N/A'}</span>
                   </td>
-                  <td data-label="Packets">
-                    <span className="fw-600">{fmtNum(d.packetsToDispatch)}</span>
+                  <td data-label="Theli / Qty">
+                    <span className="fw-600">{fmtNum(d.packetsToDispatch)} theli</span>
                     <span className="cell-sub">{fmtNum(d.weightToDispatchKg)} KG</span>
                   </td>
                   <td data-label="Store">
@@ -416,6 +580,7 @@ const DispatchTab = () => {
                   <td data-label="Transport">
                     {d.driverName || '-'}
                     {d.tempoNumberPlate && <span className="cell-sub">{d.tempoNumberPlate}</span>}
+                    {d.driverFreightTotal > 0 && <span className="cell-sub text-success" style={{ fontWeight: 600 }}>₹{fmtNum(d.driverFreightTotal)}</span>}
                   </td>
                   <td data-label="Status" className="cell-status">
                     <span className={`badge ${isReceived(d) ? 'badge-success' : 'badge-warning'}`}>
@@ -425,12 +590,8 @@ const DispatchTab = () => {
                   <td data-label="Actions" className="cell-actions">
                     <div className="action-group">
                       <button className="icon-btn download" onClick={() => generateChallanPDF(d)} title="Download Challan"><Download size={16} /></button>
-                      {isSuperAdmin() && (
                       <button className="icon-btn edit" onClick={() => handleEditClick(d)} title="Edit"><Edit size={16} /></button>
-                      )}
-                      {isSuperAdmin() && (
                       <button className="icon-btn delete" onClick={() => handleDeleteDispatch(d._id)} title="Delete"><Trash2 size={16} /></button>
-                      )}
                     </div>
                   </td>
                 </tr>
@@ -488,9 +649,7 @@ const DispatchTab = () => {
                     <div className="action-group">
                       <button className="icon-btn download" onClick={() => generateSaleBill(sale)} title="Download Bill"><Download size={16} /></button>
                       <button className="icon-btn view" onClick={() => setViewSale(sale)} title="View"><Eye size={16} /></button>
-                      {isSuperAdmin() && (
                       <button className="icon-btn delete" onClick={() => handleDeleteSale(sale._id)} title="Delete"><Trash2 size={16} /></button>
-                      )}
                     </div>
                   </td>
                 </tr>
@@ -510,7 +669,7 @@ const DispatchTab = () => {
         isOpen={showDispatchModal}
         title="Send to Store"
         subtitle="Filled from last time. Check and send."
-        size="md"
+        size="lg"
         onClose={() => setShowDispatchModal(false)}
         onSubmit={handleDispatch}
         footer={
@@ -522,29 +681,44 @@ const DispatchTab = () => {
           </>
         }
       >
-        <div className="form-group">
-          <label className="form-label">Packets from<span className="req">*</span></label>
-          <CustomDropdown
-            options={readyStockOptions}
-            value={readyStockId}
-            onChange={(opt) => chooseBatch(opt.value)}
-            placeholder={readyStock.length === 0 ? 'No ready stock available' : 'Select ready stock'}
-            disabled={readyStock.length === 0}
-          />
+        <div className="form-grid">
+          <div className="form-group">
+            <label className="form-label">Challan Number<span className="req">*</span></label>
+            <input
+              type="text"
+              className="form-control"
+              value={challanNumber}
+              onChange={e => setChallanNumber(e.target.value.toUpperCase())}
+              placeholder="e.g. CH-1"
+              required
+            />
+          </div>
+          <div className="form-group">
+            <label className="form-label">Stock from<span className="req">*</span></label>
+            <CustomDropdown
+              options={readyStockOptions}
+              value={readyStockId}
+              onChange={(opt) => chooseBatch(opt.value)}
+              placeholder={readyStock.length === 0 ? 'No ready stock available' : 'Select ready stock'}
+              disabled={readyStock.length === 0}
+            />
+          </div>
         </div>
 
         <div className="form-grid">
           <div className="form-group">
-            <label className="form-label">Packets<span className="req">*</span></label>
+            <label className="form-label">Theli to Send<span className="req">*</span></label>
             <div className="input-affix dp-big" style={dOver ? { borderColor: 'var(--color-danger)' } : undefined}>
               <input type="number" min="1" value={packetsToDispatch} onChange={e => setPacketsToDispatch(e.target.value)} placeholder="0" required />
-              <span className="affix">pkts</span>
+              <span className="affix">theli</span>
             </div>
             {selectedStockObj && (
               <p className={`form-hint ${dOver ? 'text-danger' : ''}`}>
                 {dOver
-                  ? `Only ${fmtNum(dAvail)} packets available`
-                  : dTaken === dAvail ? `All ${fmtNum(dAvail)} packets · ${calculatedWeightKg} KG` : `${fmtNum(dAvail - dTaken)} packets stay · ${calculatedWeightKg} KG`}
+                  ? `Only ${fmtNum(dAvail)} theli available`
+                  : dTaken === dAvail
+                    ? `All ${fmtNum(dAvail)} theli · ${calculatedWeightKg} KG`
+                    : `${fmtNum(dAvail - dTaken)} theli stay · ${calculatedWeightKg} KG`}
               </p>
             )}
           </div>
@@ -558,6 +732,9 @@ const DispatchTab = () => {
               placeholder="Select or type store"
             />
             {(() => {
+              if (destinationStore === 'Super Admin') {
+                return <p className="form-hint">Super Admin (Main Head Office / Godown)</p>;
+              }
               const st = stores.find(s => s.name === destinationStore);
               return st?.mobileNumber ? <p className="form-hint">Store mobile: +91 {st.mobileNumber}</p> : null;
             })()}
@@ -574,21 +751,21 @@ const DispatchTab = () => {
               setShowLoss(v => !v);
             }}
           >
-            {showLoss ? 'No packets damaged' : 'Some packets damaged / missing?'}
+            {showLoss ? 'No theli damaged' : 'Some theli damaged / missing?'}
           </button>
         )}
         {selectedStockObj && showLoss && (
           <div className="pr-short" style={{ marginTop: 10 }}>
             <div className="form-group" style={{ marginBottom: 10 }}>
-              <label className="form-label">Damaged / missing packets</label>
+              <label className="form-label">Damaged / missing theli</label>
               <div className="input-affix" style={{ maxWidth: 200 }}>
                 <input type="number" min="0" step="1" value={lostPackets} onChange={e => handleLostChange(e.target.value)} placeholder="0" autoFocus />
-                <span className="affix">pkts</span>
+                <span className="affix">theli</span>
               </div>
             </div>
             {dLost > 0 && (
               <>
-                <p className="pr-short-title"><strong>{fmtNum(dLost)} packets</strong> not sent. Why?</p>
+                <p className="pr-short-title"><strong>{fmtNum(dLost)} theli</strong> not sent. Why?</p>
                 <div className="pr-chips">
                   {dispatchReasons.map(r => (
                     <button key={r} type="button" className={`pr-chip ${lostReason === r ? 'on' : ''}`} onClick={() => setLostReason(r)}>{r}</button>
@@ -603,45 +780,131 @@ const DispatchTab = () => {
           </div>
         )}
 
-        <div className="dp-transport">
-          <div className="dp-transport-head">
+        <div className="dp-transport" style={{ marginTop: 16 }}>
+          <div className="dp-transport-head" style={{ marginBottom: showTransport ? 14 : 0 }}>
             <span>
-              <span className="fw-600">Tempo</span>
+              <span className="fw-600" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <Truck size={16} /> Tempo Driver &amp; Freight (KG Based)
+              </span>
               <span className="cell-sub">
                 {driverName || tempoNumberPlate
-                  ? `${[driverName, tempoNumberPlate].filter(Boolean).join(' · ')} · same as last time`
-                  : 'Optional'}
+                  ? `${[driverName, tempoNumberPlate].filter(Boolean).join(' · ')}${calculatedFreight > 0 ? ` · ₹${calculatedFreight.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} freight` : ''}`
+                  : 'Optional — select driver/tempo and set rate per KG'}
               </span>
             </span>
             <button type="button" className="btn-secondary btn-sm" onClick={() => setShowTransport(v => !v)}>
-              {showTransport ? 'Hide' : 'Change'}
+              {showTransport ? 'Hide' : (driverName || tempoNumberPlate ? 'Change' : 'Add Details')}
             </button>
           </div>
           {showTransport && (
             <>
-              <div className="form-grid-3" style={{ marginTop: 12 }}>
+              {/* 1. Driver & Vehicle Details */}
+              <div className="form-grid-3" style={{ marginTop: 12, marginBottom: 12 }}>
                 <div className="form-group">
-                  <label className="form-label">Driver</label>
+                  <label className="form-label">Tempo Driver</label>
                   <CustomDropdown
-                    options={driverOptions}
+                    options={driverDropdownOptions}
                     value={driverName}
-                    onChange={(opt) => handleDriverChange({ target: { value: opt.value } })}
-                    onAddNew={(text) => setDriverName(text)}
+                    onChange={handleDriverSelect}
+                    onAddNew={handleAddDriver}
                     placeholder="Select or type driver"
+                    placement="auto"
                   />
                 </div>
                 <div className="form-group">
                   <label className="form-label">Driver Mobile</label>
                   <div className="input-affix">
                     <span className="affix">+91</span>
-                    <input type="tel" inputMode="numeric" value={driverMobileNumber} onChange={e => setDriverMobileNumber(e.target.value.replace(/\D/g, ''))} maxLength="10" placeholder="10 digit number" />
+                    <input
+                      type="tel"
+                      inputMode="numeric"
+                      value={driverMobileNumber}
+                      onChange={e => setDriverMobileNumber(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                      maxLength={10}
+                      placeholder="10 digit number"
+                    />
                   </div>
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Tempo Number</label>
-                  <input type="text" className="form-control" placeholder="GJ 05 AB 1234" value={tempoNumberPlate} onChange={e => setTempoNumberPlate(e.target.value.toUpperCase())} />
+                  <label className="form-label">Tempo Number Plate</label>
+                  <input
+                    type="text"
+                    className="form-control"
+                    placeholder="e.g. GJ 05 AB 1234"
+                    value={tempoNumberPlate}
+                    onChange={e => setTempoNumberPlate(e.target.value.toUpperCase())}
+                  />
                 </div>
               </div>
+
+              {/* 2. Rate Per KG with Rupees / Paise Unit Selector */}
+              <div className="form-group" style={{ marginBottom: 12 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                  <label className="form-label" style={{ margin: 0 }}>Driver Freight Rate per KG</label>
+                  <div className="rate-unit-toggle" style={{ display: 'inline-flex', background: '#e2e8f0', borderRadius: 6, padding: 2 }}>
+                    <button
+                      type="button"
+                      className={`rate-unit-btn ${driverRateUnit === 'rupee' ? 'active' : ''}`}
+                      onClick={() => setDriverRateUnit('rupee')}
+                      style={{
+                        border: 'none',
+                        background: driverRateUnit === 'rupee' ? '#fff' : 'transparent',
+                        color: driverRateUnit === 'rupee' ? '#dc2626' : '#64748b',
+                        fontWeight: 600,
+                        fontSize: 11,
+                        padding: '2px 8px',
+                        borderRadius: 4,
+                        cursor: 'pointer'
+                      }}
+                    >
+                      ₹ (Rupees)
+                    </button>
+                    <button
+                      type="button"
+                      className={`rate-unit-btn ${driverRateUnit === 'paise' ? 'active' : ''}`}
+                      onClick={() => setDriverRateUnit('paise')}
+                      style={{
+                        border: 'none',
+                        background: driverRateUnit === 'paise' ? '#fff' : 'transparent',
+                        color: driverRateUnit === 'paise' ? '#dc2626' : '#64748b',
+                        fontWeight: 600,
+                        fontSize: 11,
+                        padding: '2px 8px',
+                        borderRadius: 4,
+                        cursor: 'pointer'
+                      }}
+                    >
+                      p (Paise)
+                    </button>
+                  </div>
+                </div>
+                <div className="input-affix">
+                  <span className="affix">{driverRateUnit === 'rupee' ? '₹' : 'paise'}</span>
+                  <input
+                    type="number"
+                    step="any"
+                    min="0"
+                    className="form-control"
+                    value={driverRatePerKg}
+                    onChange={(e) => setDriverRatePerKg(e.target.value)}
+                    placeholder={driverRateUnit === 'rupee' ? 'e.g. 1.00' : 'e.g. 50'}
+                  />
+                  <span className="affix">/ KG</span>
+                </div>
+              </div>
+
+              {/* 3. Live Freight Calculation Bar */}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#ffffff', padding: '10px 14px', borderRadius: 8, border: '1px solid #e2e8f0', fontSize: 13, flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+                <div>
+                  <span style={{ color: '#64748b' }}>Calculated Total Freight: </span>
+                  <strong>{numWeightKg} KG</strong> × <strong>{driverRatePerKg || 0} {driverRateUnit === 'paise' ? 'paise' : '₹'}</strong> = <strong className="text-success" style={{ fontSize: 14 }}>₹{calculatedFreight.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+                </div>
+                <div style={{ fontSize: 11, color: '#64748b' }}>
+                  Driver advances are managed in <strong>Drivers &amp; Transport</strong>
+                </div>
+              </div>
+
+              {/* 4. From Address and To Address */}
               <div className="form-grid">
                 <div className="form-group" style={{ marginBottom: 0 }}>
                   <label className="form-label">From Address</label>
@@ -686,21 +949,42 @@ const DispatchTab = () => {
             </div>
             <LossSummary split={editDispatch.dispatchLoss} unit="pkts" title="Damaged / missing while loading" />
             <LossSummary split={editDispatch.receiveLoss} unit="pkts" title={`At store receive · ${fmtNum(editDispatch.receivedPackets)} pkts received`} />
+            <div className="form-group" style={{ marginTop: 12 }}>
+              <label className="form-label">Challan Number<span className="req">*</span></label>
+              <input
+                type="text"
+                className="form-control"
+                value={editChallanNumber}
+                onChange={e => setEditChallanNumber(e.target.value.toUpperCase())}
+                placeholder="e.g. CH-1"
+                required
+              />
+            </div>
             <div className="form-grid" style={{ marginTop: 12 }}>
               <div className="form-group" style={{ marginBottom: 0 }}>
-                <label className="form-label">Packets<span className="req">*</span></label>
+                <label className="form-label">Theli<span className="req">*</span></label>
                 <div className="input-affix">
                   <input type="number" min="0" value={editPackets} onChange={e => handleEditPackets(e.target.value)} required />
-                  <span className="affix">pkts</span>
+                  <span className="affix">theli</span>
                 </div>
               </div>
               <div className="form-group" style={{ marginBottom: 0 }}>
-                <label className="form-label">Weight<span className="req">*</span></label>
+                <label className="form-label">
+                  Weight<span className="req">*</span>
+                  <span className="unit-toggle">
+                    {['KG', 'GM'].map(u => (
+                      <button key={u} type="button" className={editWeightUnit === u ? 'active' : ''} onClick={() => handleWeightUnitToggle(u)}>{u}</button>
+                    ))}
+                  </span>
+                </label>
                 <div className="input-affix">
-                  <input type="number" step="0.001" min="0" value={editWeight} onChange={e => setEditWeight(e.target.value)} required />
-                  <span className="affix">KG</span>
+                  <input type="number" step="any" min="0" value={editWeight} onChange={e => setEditWeight(e.target.value)} required />
+                  <span className="affix">{editWeightUnit}</span>
                 </div>
-                {editSizeG > 0 && <p className="form-hint">Auto-filled from packets × {editSizeG}g</p>}
+                <p className="form-hint">
+                  {editWeight !== '' && editWeightUnit === 'GM' ? `= ${fmtNum(Number(editWeight) / 1000)} KG · ` : ''}
+                  {editSizeG > 0 ? `Auto-filled from theli × ${editSizeG}g` : ''}
+                </p>
               </div>
             </div>
           </>
