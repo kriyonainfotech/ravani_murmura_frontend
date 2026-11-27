@@ -847,7 +847,7 @@ export const AdjustPayrollModal = ({ isOpen, onClose, payroll, onSaved }) => {
             min="0"
           />
           <small style={{ color: 'var(--color-text-muted)' }}>
-            Base monthly fixed salary
+            Enter the salary amount before advances and other adjustments.
           </small>
         </div>
 

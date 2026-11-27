@@ -198,7 +198,7 @@ const PayrollTab = ({ refreshKey, onChanged, onOpenReport }) => {
                 <tr>
                   <th>Employee</th>
                   <th>Wage Structure</th>
-                  <th>Attendance</th>
+                  <th>Saved Attendance</th>
                   <th>Gross Salary</th>
                   <th>Bonus / OT</th>
                   <th>Advance Deducted</th>
@@ -235,10 +235,10 @@ const PayrollTab = ({ refreshKey, onChanged, onOpenReport }) => {
                           {p.salaryType}
                         </span>
                       </td>
-                      <td data-label="Attendance">
+                      <td data-label="Saved Attendance">
                         <span className="team-metric-pill neutral" style={{ fontWeight: 700 }}>
                           <span style={{ color: '#dc2626' }}>{p.presentDays}</span>
-                          <span style={{ color: '#64748b', fontWeight: 500 }}> / {p.totalDaysInMonth} days</span>
+                          <span style={{ color: '#64748b', fontWeight: 500 }}> {p.presentDays === 1 ? 'day' : 'days'}</span>
                         </span>
                         {p.halfDays > 0 && (
                           <div style={{ fontSize: 11, color: '#b45309', marginTop: 3, fontWeight: 500 }}>
