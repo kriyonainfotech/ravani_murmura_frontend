@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-import { DollarSign, RefreshCw, HandCoins, Edit3, Printer, CheckCircle, AlertCircle, Clock, ChevronLeft, ChevronRight, FileText, FileDown } from 'lucide-react';
+import { DollarSign, RefreshCw, HandCoins, Edit3, CheckCircle, AlertCircle, Clock, ChevronLeft, ChevronRight, FileText, FileDown } from 'lucide-react';
 import { Kpi } from '../../components/common/DashboardParts';
 import { PaySalaryModal, AdjustPayrollModal, PayslipModal } from './TeamModals';
-import { TEAM_API, rupees, money, currentMonthStr, formatMonthLabel, statusBadge } from './teamUtils';
+import { TEAM_API, rupees, currentMonthStr, formatMonthLabel, statusBadge } from './teamUtils';
 import { generateMonthlyPayrollReport, generateSingleMemberPayslipPDF } from '../../utils/pdfGenerator';
 
 const PayrollTab = ({ refreshKey, onChanged, onOpenReport }) => {
@@ -11,8 +11,7 @@ const PayrollTab = ({ refreshKey, onChanged, onOpenReport }) => {
   const [payrolls, setPayrolls] = useState([]);
   const [summary, setSummary] = useState({});
   const [loading, setLoading] = useState(false);
-  const [generating, setGenerating] = useState(false);
-  const [successMsg, setSuccessMsg] = useState('');
+  const [loadError, setLoadError] = useState('');
 
   // Modals
   const [payModalOpen, setPayModalOpen] = useState(false);
@@ -20,51 +19,35 @@ const PayrollTab = ({ refreshKey, onChanged, onOpenReport }) => {
   const [slipModalOpen, setSlipModalOpen] = useState(false);
   const [activePayroll, setActivePayroll] = useState(null);
 
-  const loadPayroll = async (autoCalc = true) => {
-    setLoading(true);
-    try {
-      let res = await axios.get(`${TEAM_API}/payroll?month=${month}`);
-      let list = res.data.payrolls || [];
-      let sum = res.data.summary || {};
-
-      // If no records yet for this month, auto-calculate so it's always ready automatically
-      if (list.length === 0 && autoCalc) {
-        try {
-          await axios.post(`${TEAM_API}/payroll/calculate`, { month });
-          res = await axios.get(`${TEAM_API}/payroll?month=${month}`);
-          list = res.data.payrolls || [];
-          sum = res.data.summary || {};
-        } catch (calcErr) {
-          console.warn('Auto-calculate payroll notice:', calcErr);
-        }
-      }
-
-      setPayrolls(list);
-      setSummary(sum);
-    } catch (err) {
-      console.error('Error fetching payroll:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    loadPayroll(true);
-  }, [month, refreshKey]);
+    const controller = new AbortController();
+    const { signal } = controller;
 
-  // Background payroll recalculation helper
-  const handleCalculatePayroll = async () => {
-    setGenerating(true);
-    try {
-      await axios.post(`${TEAM_API}/payroll/calculate`, { month });
-      loadPayroll(false);
-      if (onChanged) onChanged();
-    } catch (err) {
-      console.error('Error recalculating payroll:', err);
-    } finally {
-      setGenerating(false);
-    }
-  };
+    const loadPayroll = async () => {
+      setLoading(true);
+      setLoadError('');
+      try {
+        await axios.post(`${TEAM_API}/payroll/calculate`, { month, refreshAdvances: true }, { signal })
+          .catch((err) => {
+            if (![401, 403].includes(err.response?.status)) throw err;
+          });
+        const { data } = await axios.get(`${TEAM_API}/payroll`, { params: { month }, signal });
+        if (signal.aborted) return;
+        setPayrolls(data.payrolls || []);
+        setSummary(data.summary || {});
+      } catch (err) {
+        if (signal.aborted) return;
+        setPayrolls([]);
+        setSummary({});
+        setLoadError(err.response?.data?.message || 'Unable to load payroll.');
+      } finally {
+        if (!signal.aborted) setLoading(false);
+      }
+    };
+
+    loadPayroll();
+    return () => controller.abort();
+  }, [month, refreshKey]);
 
   // Month navigation
   const shiftMonth = (delta) => {
@@ -143,7 +126,7 @@ const PayrollTab = ({ refreshKey, onChanged, onOpenReport }) => {
               className="form-control"
               style={{ width: 160, fontWeight: 600 }}
               value={month}
-              onChange={(e) => setMonth(e.target.value)}
+              onChange={(e) => e.target.value && setMonth(e.target.value)}
             />
             <button type="button" className="btn-icon" onClick={() => shiftMonth(1)} title="Next Month">
               <ChevronRight size={18} />
@@ -198,6 +181,8 @@ const PayrollTab = ({ refreshKey, onChanged, onOpenReport }) => {
           <div className="team-table-empty">
             Loading payroll for {formatMonthLabel(month)}...
           </div>
+        ) : loadError ? (
+          <div className="team-table-empty" role="alert">{loadError}</div>
         ) : payrolls.length === 0 ? (
           <div className="team-table-empty">
             <Clock size={36} className="team-table-empty-icon" />
@@ -355,7 +340,6 @@ const PayrollTab = ({ refreshKey, onChanged, onOpenReport }) => {
         onClose={() => setPayModalOpen(false)}
         payroll={activePayroll}
         onSaved={() => {
-          loadPayroll();
           if (onChanged) onChanged();
         }}
       />
@@ -366,7 +350,6 @@ const PayrollTab = ({ refreshKey, onChanged, onOpenReport }) => {
         onClose={() => setAdjustModalOpen(false)}
         payroll={activePayroll}
         onSaved={() => {
-          loadPayroll();
           if (onChanged) onChanged();
         }}
       />
